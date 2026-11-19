@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { generateRandomSlug, sanitizeSlug } from '../../lib/slug';
+import { processUploadFile } from '../../lib/archive';
 
 export const prerender = false;
 
@@ -14,6 +15,21 @@ export const POST: APIRoute = async ({ request, url }) => {
           success: false,
           error: 'No file provided. Please attach a valid file.',
           code: 'MISSING_FILE',
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    const processed = await processUploadFile(file);
+    if (!processed.isValid) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: processed.errorMessage,
+          code: processed.errorCode,
         }),
         {
           status: 400,
@@ -39,8 +55,9 @@ export const POST: APIRoute = async ({ request, url }) => {
         success: true,
         slug,
         url: deploymentUrl,
-        fileCount: 1,
+        fileCount: processed.fileCount,
         size: file.size,
+        isPdf: !!processed.isPdf,
       }),
       {
         status: 200,
