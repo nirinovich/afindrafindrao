@@ -6,22 +6,16 @@ import {
   fetchDeploymentMetadata,
   formatBytes,
   formatRemainingTime,
+  resolveBackendApi,
 } from '../../lib/deployment';
 
 const { id } = Astro.params;
 
-let backendApi: any;
-try {
-  const cf = await import('cloudflare:workers');
-  backendApi = cf.env?.BACKEND_API;
-} catch {
-  // Not in workerd runtime
-}
-
+const backendApi = await resolveBackendApi();
 const metadata = id ? await fetchDeploymentMetadata(id, backendApi) : null;
 const isExpired = !metadata || metadata.isExpired;
 const isProtected = !!metadata?.isProtected;
-const fileType = metadata?.fileType || 'other';
+const assetType = metadata?.assetType || 'other';
 const filename = metadata?.filename || 'Deployment Asset';
 const sizeFormatted = metadata ? formatBytes(metadata.size) : '0 B';
 const remainingTime = metadata?.expireLe ? formatRemainingTime(metadata.expireLe) : 'No expiration';
@@ -66,11 +60,19 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
         </div>
       </div>
     ) : (
-      <div id="preview-shell" class="h-full flex flex-col relative" data-protected={isProtected ? 'true' : 'false'} data-hash={metadata?.passwordHash || ''}>
-        
+      <div
+        id="preview-shell"
+        class="h-full flex flex-col relative"
+        data-protected={isProtected ? 'true' : 'false'}
+        data-hash={metadata?.passwordHash || ''}
+        data-preview-url={previewUrl}
+        data-download-url={downloadUrl}
+        data-asset-type={assetType}
+        data-filename={filename}
+      >
         <!-- Apple-grade Top Inspection Bar -->
         <header class="h-14 bg-white/85 backdrop-blur-xl border-b border-zinc-200/80 px-4 sm:px-6 flex items-center justify-between z-30 shrink-0">
-          <!-- Left: Brand + File Metadata -->
+          <!-- Left: Brand + Asset Metadata -->
           <div class="flex items-center space-x-3 sm:space-x-4 min-w-0">
             <a
               href="/"
@@ -90,7 +92,7 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
                 {filename}
               </span>
               <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200/80 shrink-0">
-                {fileType}
+                {assetType}
               </span>
               <span class="hidden sm:inline-block text-[11px] text-zinc-500 shrink-0">
                 {sizeFormatted}
@@ -112,9 +114,9 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
             )}
           </div>
 
-          <!-- Middle: Format-adaptive Controls (e.g. Responsive Desktop/Mobile Toggle for HTML) -->
-          {fileType === 'html' && (
-            <div id="viewport-toggle-group" class="hidden sm:flex items-center bg-zinc-100 p-0.5 rounded-xl border border-zinc-200">
+          <!-- Middle: Responsive Desktop/Mobile Toggle for HTML (Hidden when locked) -->
+          {assetType === 'html' && (
+            <div id="viewport-toggle-group" class={`hidden sm:flex items-center bg-zinc-100 p-0.5 rounded-xl border border-zinc-200 ${isProtected ? 'hidden' : ''}`}>
               <button
                 id="viewport-desktop-btn"
                 type="button"
@@ -148,148 +150,49 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
               class="px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 text-xs font-medium transition-all shadow-sm active:scale-95 flex items-center space-x-1.5"
               title="Copy link to clipboard"
             >
-              <svg id="copy-preview-icon" class="w-3.5 h-3.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-              </svg>
+              <span id="copy-preview-icon-wrapper">
+                <svg class="w-3.5 h-3.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                </svg>
+              </span>
               <span id="copy-preview-text">Copy Link</span>
             </button>
 
-            <a
-              id="open-tab-btn"
-              href={previewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="hidden md:flex px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 text-xs font-medium transition-all shadow-sm active:scale-95 items-center space-x-1"
-              title="Open raw preview in new tab"
-            >
-              <span>Open Tab</span>
-              <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </a>
+            <!-- Gate-First Concealment: Open Tab & Download buttons are NOT rendered when protected until client unlocks -->
+            <div id="unlocked-actions-group" class={`flex items-center space-x-2 ${isProtected ? 'hidden' : ''}`}>
+              <a
+                id="open-tab-btn"
+                href={isProtected ? '#' : previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="hidden md:flex px-3 py-1.5 rounded-xl bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 border border-zinc-200/80 text-xs font-medium transition-all shadow-sm active:scale-95 items-center space-x-1"
+                title="Open raw preview in new tab"
+              >
+                <span>Open Tab</span>
+                <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
 
-            <a
-              id="download-btn"
-              href={downloadUrl}
-              class="px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition-all shadow-sm shadow-zinc-950/20 active:scale-95 flex items-center space-x-1.5"
-            >
-              <svg class="w-3.5 h-3.5 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download</span>
-            </a>
+              <a
+                id="download-btn"
+                href={isProtected ? '#' : downloadUrl}
+                class="px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold transition-all shadow-sm shadow-zinc-950/20 active:scale-95 flex items-center space-x-1.5"
+              >
+                <svg class="w-3.5 h-3.5 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download</span>
+              </a>
+            </div>
           </div>
         </header>
 
         <!-- Preview Viewport Container -->
         <main id="viewer-container" class="flex-1 relative overflow-hidden bg-zinc-200 flex items-center justify-center transition-all duration-300">
           
-          {fileType === 'pdf' && (
-            <iframe
-              id="pdf-frame"
-              src={isProtected ? 'about:blank' : previewUrl}
-              data-src={previewUrl}
-              class="w-full h-full border-0 bg-white"
-              title={`PDF Document Preview - ${filename}`}
-            ></iframe>
-          )}
-
-          {fileType === 'html' && (
-            <div id="html-viewport-wrapper" class="w-full h-full flex items-center justify-center transition-all duration-300 p-0">
-              <iframe
-                id="html-frame"
-                src={isProtected ? 'about:blank' : previewUrl}
-                data-src={previewUrl}
-                sandbox="allow-scripts allow-same-origin allow-forms"
-                class="w-full h-full border-0 bg-white transition-all duration-300"
-                title={`HTML Preview - ${filename}`}
-              ></iframe>
-            </div>
-          )}
-
-          {fileType === 'zip' && (
-            <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
-              <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 mx-auto flex items-center justify-center mb-4 shadow-sm">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-                </svg>
-              </div>
-              <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60 mb-2">
-                ZIP Archive Bundle
-              </span>
-              <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-1">{filename}</h2>
-              <p class="text-xs text-zinc-500 mb-6">{sizeFormatted} compressed archive</p>
-              
-              <div class="p-4 bg-zinc-50 rounded-2xl border border-zinc-100 text-left text-xs text-zinc-600 space-y-2 mb-6">
-                <div class="flex items-center space-x-2">
-                  <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span>Multi-file deployment bundle</span>
-                </div>
-                <div class="flex items-center space-x-2">
-                  <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  <span>Safe download verified by Cloudflare Edge</span>
-                </div>
-              </div>
-
-              <a
-                href={downloadUrl}
-                class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                <span>Download ZIP Archive</span>
-              </a>
-            </div>
-          )}
-
-          {fileType === 'image' && (
-            <div class="w-full h-full flex items-center justify-center p-6 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]">
-              <img
-                src={isProtected ? '' : previewUrl}
-                data-src={previewUrl}
-                alt={filename}
-                class="max-w-full max-h-full object-contain rounded-2xl shadow-xl border border-zinc-200/80 bg-white"
-              />
-            </div>
-          )}
-
-          {fileType === 'other' && (
-            <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
-              <div class="w-16 h-16 rounded-2xl bg-zinc-100 text-zinc-500 mx-auto flex items-center justify-center mb-4 shadow-sm">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-1">{filename}</h2>
-              <p class="text-xs text-zinc-500 mb-6">{sizeFormatted}</p>
-              <a
-                href={downloadUrl}
-                class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                <span>Download File</span>
-              </a>
-            </div>
-          )}
-
-        </main>
-
-        {isProtected && (
-          <div
-            id="gate-overlay"
-            class="absolute inset-0 bg-zinc-900/40 backdrop-blur-md z-40 flex items-center justify-center p-4 transition-all duration-300"
-          >
-            <div
-              id="gate-card"
-              class="w-full max-w-sm bg-white/95 backdrop-blur-xl border border-white/60 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative transition-transform"
-            >
+          {isProtected ? (
+            <div id="gate-container" class="max-w-sm w-full mx-4 bg-white/95 backdrop-blur-xl border border-white/60 rounded-3xl p-6 sm:p-8 shadow-2xl text-center relative z-20 transition-transform">
               <div class="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-600 mx-auto flex items-center justify-center mb-4 shadow-sm">
                 <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -298,7 +201,7 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
 
               <h2 class="text-xl font-bold text-zinc-950 tracking-tight mb-1">Protected Deployment</h2>
               <p class="text-xs text-zinc-600 mb-5">
-                This document requires a passphrase to preview and download.
+                This asset requires a passphrase to preview and download.
               </p>
 
               <form id="gate-form" class="space-y-4">
@@ -315,6 +218,7 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
                     id="gate-toggle-password"
                     type="button"
                     class="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-zinc-600"
+                    title="Toggle password visibility"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -336,26 +240,134 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
                 </button>
               </form>
             </div>
-          </div>
-        )}
+          ) : (
+            <div id="active-viewport" class="w-full h-full flex items-center justify-center">
+              {assetType === 'pdf' && (
+                <iframe
+                  id="pdf-frame"
+                  src={previewUrl}
+                  class="w-full h-full border-0 bg-white"
+                  title={`PDF Document Preview - ${filename}`}
+                ></iframe>
+              )}
 
+              {assetType === 'html' && (
+                <div id="html-viewport-wrapper" class="w-full h-full flex items-center justify-center transition-all duration-300 p-0">
+                  <iframe
+                    id="html-frame"
+                    src={previewUrl}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                    class="w-full h-full border-0 bg-white transition-all duration-300"
+                    title={`HTML Preview - ${filename}`}
+                  ></iframe>
+                </div>
+              )}
+
+              {assetType === 'zip' && (
+                <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
+                  <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 mx-auto flex items-center justify-center mb-4 shadow-sm">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                    </svg>
+                  </div>
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60 mb-2">
+                    ZIP Archive Bundle
+                  </span>
+                  <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-1">{filename}</h2>
+                  <p class="text-xs text-zinc-500 mb-6">{sizeFormatted} compressed archive</p>
+                  
+                  <div class="p-4 bg-zinc-50 rounded-2xl border border-zinc-100 text-left text-xs text-zinc-600 space-y-2 mb-6">
+                    <div class="flex items-center space-x-2">
+                      <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Multi-asset deployment bundle</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                      <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                      </svg>
+                      <span>Safe download verified by Cloudflare Edge</span>
+                    </div>
+                  </div>
+
+                  <a
+                    href={downloadUrl}
+                    class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Download ZIP Archive</span>
+                  </a>
+                </div>
+              )}
+
+              {assetType === 'image' && (
+                <div class="w-full h-full flex items-center justify-center p-6 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]">
+                  <img
+                    src={previewUrl}
+                    alt={filename}
+                    class="max-w-full max-h-full object-contain rounded-2xl shadow-xl border border-zinc-200/80 bg-white"
+                  />
+                </div>
+              )}
+
+              {assetType === 'other' && (
+                <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
+                  <div class="w-16 h-16 rounded-2xl bg-zinc-100 text-zinc-500 mx-auto flex items-center justify-center mb-4 shadow-sm">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                  </div>
+                  <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-1">{filename}</h2>
+                  <p class="text-xs text-zinc-500 mb-6">{sizeFormatted}</p>
+                  <a
+                    href={downloadUrl}
+                    class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Download Asset</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+
+        </main>
       </div>
     )}
 
     <!-- Client-side Logic Island (Zero-Framework Vanilla TS) -->
     <script>
-      // Topbar Copy Link Action
+      // Topbar Copy Link Action with Tactile Checkmark Morph
       const copyBtn = document.getElementById('copy-preview-btn');
       const copyText = document.getElementById('copy-preview-text');
-      const copyIcon = document.getElementById('copy-preview-icon');
+      const copyIconWrapper = document.getElementById('copy-preview-icon-wrapper');
+
+      const clipboardSvg = `
+        <svg class="w-3.5 h-3.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+        </svg>
+      `;
+
+      const checkmarkSvg = `
+        <svg class="w-3.5 h-3.5 text-emerald-600 animate-in fade-in duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+        </svg>
+      `;
 
       copyBtn?.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(window.location.href);
           if (copyText) copyText.textContent = 'Copied!';
+          if (copyIconWrapper) copyIconWrapper.innerHTML = checkmarkSvg;
           if (copyBtn) copyBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
           setTimeout(() => {
             if (copyText) copyText.textContent = 'Copy Link';
+            if (copyIconWrapper) copyIconWrapper.innerHTML = clipboardSvg;
             if (copyBtn) copyBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
           }, 1800);
         } catch {
@@ -363,46 +375,57 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
         }
       });
 
-      // Format-Adaptive Controls: HTML Desktop / Mobile Viewport Toggle (Ticket #10)
+      // Format-Adaptive Controls: HTML Desktop / Mobile Viewport Toggle
       const desktopBtn = document.getElementById('viewport-desktop-btn');
       const mobileBtn = document.getElementById('viewport-mobile-btn');
       const htmlWrapper = document.getElementById('html-viewport-wrapper');
       const htmlFrame = document.getElementById('html-frame');
 
-      if (desktopBtn && mobileBtn && htmlWrapper && htmlFrame) {
-        desktopBtn.addEventListener('click', () => {
-          desktopBtn.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
-          desktopBtn.classList.remove('text-zinc-600');
-          mobileBtn.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
-          mobileBtn.classList.add('text-zinc-600');
+      function setupViewportToggle() {
+        if (desktopBtn && mobileBtn && htmlWrapper && htmlFrame) {
+          desktopBtn.addEventListener('click', () => {
+            desktopBtn.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
+            desktopBtn.classList.remove('text-zinc-600');
+            mobileBtn.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
+            mobileBtn.classList.add('text-zinc-600');
 
-          htmlWrapper.className = 'w-full h-full flex items-center justify-center transition-all duration-300 p-0';
-          htmlFrame.className = 'w-full h-full border-0 bg-white transition-all duration-300';
-        });
+            htmlWrapper.className = 'w-full h-full flex items-center justify-center transition-all duration-300 p-0';
+            htmlFrame.className = 'w-full h-full border-0 bg-white transition-all duration-300';
+          });
 
-        mobileBtn.addEventListener('click', () => {
-          mobileBtn.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
-          mobileBtn.classList.remove('text-zinc-600');
-          desktopBtn.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
-          desktopBtn.classList.add('text-zinc-600');
+          mobileBtn.addEventListener('click', () => {
+            mobileBtn.classList.add('bg-white', 'text-zinc-900', 'shadow-sm');
+            mobileBtn.classList.remove('text-zinc-600');
+            desktopBtn.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm');
+            desktopBtn.classList.add('text-zinc-600');
 
-          htmlWrapper.className = 'w-full h-full flex items-center justify-center transition-all duration-300 p-4';
-          htmlFrame.className = 'w-[390px] h-[780px] max-h-[85vh] border-4 border-zinc-800 rounded-3xl shadow-2xl bg-white transition-all duration-300';
-        });
+            htmlWrapper.className = 'w-full h-full flex items-center justify-center transition-all duration-300 p-4';
+            htmlFrame.className = 'w-[390px] h-[780px] max-h-[85vh] border-4 border-zinc-800 rounded-3xl shadow-2xl bg-white transition-all duration-300';
+          });
+        }
       }
+      setupViewportToggle();
 
-      // Gate-First Passphrase Verification (Ticket #11)
+      // Gate-First Passphrase Verification
       const shell = document.getElementById('preview-shell');
-      const gateOverlay = document.getElementById('gate-overlay');
-      const gateCard = document.getElementById('gate-card');
+      const gateContainer = document.getElementById('gate-container');
       const gateForm = document.getElementById('gate-form');
       const gateInput = document.getElementById('gate-password-input') as HTMLInputElement | null;
       const gateToggle = document.getElementById('gate-toggle-password');
       const gateError = document.getElementById('gate-error');
       const topbarLockBadge = document.getElementById('topbar-lock-badge');
+      const unlockedActions = document.getElementById('unlocked-actions-group');
+      const openTabBtn = document.getElementById('open-tab-btn') as HTMLAnchorElement | null;
+      const downloadBtn = document.getElementById('download-btn') as HTMLAnchorElement | null;
+      const viewerContainer = document.getElementById('viewer-container');
+      const viewportToggleGroup = document.getElementById('viewport-toggle-group');
 
-      if (shell && gateOverlay && gateCard && gateForm && gateInput) {
+      if (shell && gateContainer && gateForm && gateInput) {
         const expectedHash = shell.getAttribute('data-hash') || '';
+        const previewUrl = shell.getAttribute('data-preview-url') || '';
+        const downloadUrl = shell.getAttribute('data-download-url') || '';
+        const assetType = shell.getAttribute('data-asset-type') || 'other';
+        const filename = shell.getAttribute('data-filename') || '';
 
         // Password visibility toggle
         gateToggle?.addEventListener('click', () => {
@@ -416,31 +439,18 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
           return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
         }
 
-        function unlockViewer() {
-          gateOverlay?.classList.add('opacity-0', 'pointer-events-none');
-          setTimeout(() => {
-            gateOverlay?.remove();
-          }, 300);
+        function unlockAndRenderViewer() {
+          // 1. Reveal Actions in topbar
+          if (unlockedActions) {
+            unlockedActions.classList.remove('hidden');
+          }
+          if (openTabBtn) openTabBtn.href = previewUrl;
+          if (downloadBtn) downloadBtn.href = downloadUrl;
+          if (viewportToggleGroup && assetType === 'html') {
+            viewportToggleGroup.classList.remove('hidden');
+          }
 
-          // Reveal frames
-          document.querySelectorAll('iframe[data-src]').forEach((frame) => {
-            const el = frame as HTMLIFrameElement;
-            const src = el.getAttribute('data-src');
-            if (src && el.src !== src) {
-              el.src = src;
-            }
-          });
-
-          // Reveal images
-          document.querySelectorAll('img[data-src]').forEach((img) => {
-            const el = img as HTMLImageElement;
-            const src = el.getAttribute('data-src');
-            if (src && el.src !== src) {
-              el.src = src;
-            }
-          });
-
-          // Update lock badge to unlocked
+          // 2. Transform Lock Badge
           if (topbarLockBadge) {
             topbarLockBadge.className = 'flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-medium text-emerald-800 shrink-0';
             topbarLockBadge.innerHTML = `
@@ -449,6 +459,73 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
               </svg>
               <span>Unlocked</span>
             `;
+          }
+
+          // 3. Mount active viewer DOM
+          if (viewerContainer) {
+            if (assetType === 'pdf') {
+              viewerContainer.innerHTML = `
+                <iframe
+                  id="pdf-frame"
+                  src="${previewUrl}"
+                  class="w-full h-full border-0 bg-white"
+                  title="PDF Document Preview - ${filename}"
+                ></iframe>
+              `;
+            } else if (assetType === 'html') {
+              viewerContainer.innerHTML = `
+                <div id="html-viewport-wrapper" class="w-full h-full flex items-center justify-center transition-all duration-300 p-0">
+                  <iframe
+                    id="html-frame"
+                    src="${previewUrl}"
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                    class="w-full h-full border-0 bg-white transition-all duration-300"
+                    title="HTML Preview - ${filename}"
+                  ></iframe>
+                </div>
+              `;
+              setupViewportToggle();
+            } else if (assetType === 'zip') {
+              viewerContainer.innerHTML = `
+                <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
+                  <div class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 mx-auto flex items-center justify-center mb-4 shadow-sm">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                    </svg>
+                  </div>
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60 mb-2">
+                    ZIP Archive Bundle
+                  </span>
+                  <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-1">${filename}</h2>
+                  <div class="p-4 bg-zinc-50 rounded-2xl border border-zinc-100 text-left text-xs text-zinc-600 space-y-2 mb-6">
+                    <div class="flex items-center space-x-2">
+                      <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span>Multi-asset deployment bundle</span>
+                    </div>
+                  </div>
+                  <a
+                    href="${downloadUrl}"
+                    class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
+                  >
+                    <span>Download ZIP Archive</span>
+                  </a>
+                </div>
+              `;
+            } else {
+              viewerContainer.innerHTML = `
+                <div class="max-w-md w-full mx-4 bg-white/95 backdrop-blur-xl border border-zinc-200/90 rounded-3xl p-8 shadow-2xl text-center">
+                  <h2 class="text-lg font-bold text-zinc-900 tracking-tight break-all mb-4">${filename}</h2>
+                  <a
+                    href="${downloadUrl}"
+                    class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-zinc-950/10 active:scale-[0.98] flex items-center justify-center space-x-2"
+                  >
+                    <span>Download Asset</span>
+                  </a>
+                </div>
+              `;
+            }
           }
         }
 
@@ -460,12 +537,15 @@ const downloadUrl = metadata?.downloadUrl || `https://afindrafindrao-api.nikita-
           const calculated = await sha256(pass);
           if (calculated.toLowerCase() === expectedHash.toLowerCase()) {
             gateError?.classList.add('hidden');
-            unlockViewer();
+            unlockAndRenderViewer();
           } else {
             gateError?.classList.remove('hidden');
-            gateCard.classList.remove('animate-shake');
-            void gateCard.offsetWidth; // trigger reflow
-            gateCard.classList.add('animate-shake');
+            const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (!prefersReducedMotion) {
+              gateContainer.classList.remove('animate-shake');
+              void gateContainer.offsetWidth; // trigger reflow
+              gateContainer.classList.add('animate-shake');
+            }
             gateInput.select();
           }
         });

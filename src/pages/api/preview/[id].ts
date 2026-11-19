@@ -1,25 +1,12 @@
 import type { APIRoute } from 'astro';
+import {
+  BACKEND_URL,
+  resolveBackendApi,
+  inferContentType,
+  fetchDeploymentMetadata,
+} from '../../../lib/deployment';
 
 export const prerender = false;
-
-const BACKEND_URL = 'https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev';
-
-function inferContentType(filename?: string | null, upstreamType?: string | null): string {
-  if (filename) {
-    const lower = filename.toLowerCase();
-    if (lower.endsWith('.pdf')) return 'application/pdf';
-    if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'text/html; charset=utf-8';
-    if (lower.endsWith('.png')) return 'image/png';
-    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-    if (lower.endsWith('.svg')) return 'image/svg+xml';
-    if (lower.endsWith('.txt')) return 'text/plain; charset=utf-8';
-    if (lower.endsWith('.zip')) return 'application/zip';
-  }
-  if (upstreamType && upstreamType !== 'application/octet-stream' && upstreamType !== 'text/plain;charset=UTF-8') {
-    return upstreamType;
-  }
-  return 'application/octet-stream';
-}
 
 function extractFilename(contentDisposition?: string | null): string | null {
   if (!contentDisposition) return null;
@@ -34,17 +21,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
   }
 
   try {
-    let backendApi: any;
-    try {
-      const cf = await import('cloudflare:workers');
-      backendApi = cf.env?.BACKEND_API;
-    } catch {
-      // Not in workerd
-    }
-
-    if (!backendApi && (locals as any)?.runtime?.env?.BACKEND_API) {
-      backendApi = (locals as any).runtime.env.BACKEND_API;
-    }
+    const backendApi = await resolveBackendApi((locals as any)?.runtime?.env?.BACKEND_API);
 
     let upstreamRes: Response;
     if (backendApi && typeof backendApi.fetch === 'function') {
@@ -54,6 +31,21 @@ export const GET: APIRoute = async ({ params, locals }) => {
     }
 
     if (!upstreamRes.ok) {
+      // Check if this asset has expired according to metadata
+      if (upstreamRes.status === 404 || upstreamRes.status === 410) {
+        try {
+          const meta = await fetchDeploymentMetadata(id, backendApi);
+          if (meta?.isExpired) {
+            return new Response('Asset has expired', {
+              status: 410,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+            });
+          }
+        } catch {
+          // fallback to upstream status
+        }
+      }
+
       return new Response(upstreamRes.body, {
         status: upstreamRes.status,
         headers: {
@@ -65,7 +57,9 @@ export const GET: APIRoute = async ({ params, locals }) => {
     const upstreamHeaders = upstreamRes.headers;
     const rawDisp = upstreamHeaders.get('Content-Disposition') || '';
     const filename = extractFilename(rawDisp);
-    const contentType = inferContentType(filename, upstreamHeaders.get('Content-Type'));
+    const contentType = filename
+      ? inferContentType(filename)
+      : upstreamHeaders.get('Content-Type') || 'application/octet-stream';
 
     const responseHeaders = new Headers();
     responseHeaders.set('Content-Disposition', 'inline');

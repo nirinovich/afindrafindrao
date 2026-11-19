@@ -1,19 +1,38 @@
+export type AssetType = 'pdf' | 'html' | 'zip' | 'image' | 'other';
+
 export interface DeploymentMetadata {
   id: string;
   filename: string;
   sender: string;
   size: number;
   expireLe?: string;
+  expiresAtStr?: string;
   expiresAt: Date | null;
   isExpired: boolean;
   isProtected: boolean;
   passwordHash: string | null;
-  fileType: 'pdf' | 'html' | 'zip' | 'image' | 'other';
+  assetType: AssetType;
+  fileType: AssetType; // backwards-compatible alias
   downloadUrl: string;
   previewUrl: string;
 }
 
-const BACKEND_URL = 'https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev';
+export const BACKEND_URL = 'https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev';
+
+export async function resolveBackendApi(providedBinding?: any): Promise<any> {
+  if (providedBinding && typeof providedBinding.fetch === 'function') {
+    return providedBinding;
+  }
+  try {
+    const cf = await import('cloudflare:workers');
+    if (cf.env?.BACKEND_API && typeof cf.env.BACKEND_API.fetch === 'function') {
+      return cf.env.BACKEND_API;
+    }
+  } catch {
+    // Not in workerd runtime
+  }
+  return null;
+}
 
 export function parseExpiryDate(dateStr?: string): Date | null {
   if (!dateStr || typeof dateStr !== 'string') return null;
@@ -38,16 +57,15 @@ export function parseExpiryDate(dateStr?: string): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-export function isDeploymentExpired(dateStr?: string): boolean {
+export function isDeploymentExpired(dateStr?: string | Date | null): boolean {
   if (!dateStr) return false;
-  const date = parseExpiryDate(dateStr);
+  const date = dateStr instanceof Date ? dateStr : parseExpiryDate(dateStr);
   if (!date) return false;
-  // Check if epoch 1970
   if (date.getFullYear() <= 1970) return true;
   return date.getTime() <= Date.now();
 }
 
-export function getFileType(filename: string): 'pdf' | 'html' | 'zip' | 'image' | 'other' {
+export function getAssetType(filename: string): AssetType {
   if (!filename) return 'other';
   const lower = filename.toLowerCase();
   if (lower.endsWith('.pdf')) return 'pdf';
@@ -66,6 +84,32 @@ export function getFileType(filename: string): 'pdf' | 'html' | 'zip' | 'image' 
   return 'other';
 }
 
+// Backwards-compatible alias for getAssetType
+export const getFileType = getAssetType;
+
+export function inferContentType(filename: string): string {
+  const type = getAssetType(filename);
+  switch (type) {
+    case 'pdf':
+      return 'application/pdf';
+    case 'html':
+      return 'text/html; charset=utf-8';
+    case 'zip':
+      return 'application/zip';
+    case 'image': {
+      const lower = filename.toLowerCase();
+      if (lower.endsWith('.svg')) return 'image/svg+xml';
+      if (lower.endsWith('.png')) return 'image/png';
+      if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+      if (lower.endsWith('.webp')) return 'image/webp';
+      if (lower.endsWith('.gif')) return 'image/gif';
+      return 'application/octet-stream';
+    }
+    default:
+      return 'application/octet-stream';
+  }
+}
+
 export function extractPasswordHash(message?: string): string | null {
   if (!message || typeof message !== 'string') return null;
   const match = message.match(/\[Protected:([a-fA-F0-9]{64})\]/);
@@ -80,9 +124,9 @@ export function formatBytes(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-export function formatRemainingTime(dateStr?: string): string {
+export function formatRemainingTime(dateStr?: string | Date | null): string {
   if (!dateStr) return 'No expiration';
-  const date = parseExpiryDate(dateStr);
+  const date = dateStr instanceof Date ? dateStr : parseExpiryDate(dateStr);
   if (!date) return 'No expiration';
 
   const diffMs = date.getTime() - Date.now();
@@ -109,15 +153,7 @@ export async function fetchDeploymentMetadata(
   if (!id) return null;
 
   try {
-    let backendApi = backendApiBinding;
-    if (!backendApi) {
-      try {
-        const cf = await import('cloudflare:workers');
-        backendApi = cf.env?.BACKEND_API;
-      } catch {
-        // Not in workerd runtime
-      }
-    }
+    const backendApi = await resolveBackendApi(backendApiBinding);
 
     let res: Response;
     if (backendApi && typeof backendApi.fetch === 'function') {
@@ -137,10 +173,10 @@ export async function fetchDeploymentMetadata(
     const filename = record.fichier || record.nomOriginal || `${id}.bin`;
     const expireLe = record.expireLe;
     const expiresAt = parseExpiryDate(expireLe);
-    const expired = isDeploymentExpired(expireLe);
+    const expired = isDeploymentExpired(expiresAt);
     const passwordHash = extractPasswordHash(record.message);
     const isProtected = !!passwordHash;
-    const fileType = getFileType(filename);
+    const assetType = getAssetType(filename);
 
     return {
       id,
@@ -148,11 +184,13 @@ export async function fetchDeploymentMetadata(
       sender: record.expediteur || id,
       size: typeof record.tailleOctets === 'number' ? record.tailleOctets : 0,
       expireLe,
+      expiresAtStr: expireLe,
       expiresAt,
       isExpired: expired,
       isProtected,
       passwordHash,
-      fileType,
+      assetType,
+      fileType: assetType,
       downloadUrl: record.lien || `${BACKEND_URL}/download/${id}`,
       previewUrl: `/api/preview/${id}`,
     };
