@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import type { APIContext } from 'astro';
 import { zipSync, strToU8 } from 'fflate';
 import { POST } from '../src/pages/api/deploy';
+import { sanitizeSlug, generateRandomSlug } from '../src/lib/slug';
 
-function createMockAstroContext(formData: FormData) {
+function createMockAstroContext(formData: FormData): APIContext {
   const request = new Request('http://localhost:4321/api/deploy', {
     method: 'POST',
     body: formData,
@@ -20,7 +22,7 @@ function createMockAstroContext(formData: FormData) {
     cookies: {} as any,
     redirect: (() => {}) as any,
     rewrite: (() => {}) as any,
-  };
+  } as unknown as APIContext;
 }
 
 describe('POST /api/deploy (HTTP Seam)', () => {
@@ -172,5 +174,23 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     const data = await response.json();
     expect(data.success).toBe(false);
     expect(data.code).toBe('UNSUPPORTED_FORMAT');
+  });
+
+  describe('slug utilities', () => {
+    it('generates random slugs in adjective-noun-number format', () => {
+      const slug = generateRandomSlug();
+      expect(slug).toMatch(/^[a-z]+-[a-z]+-\d{2}$/);
+    });
+
+    it('sanitizes input slugs trimming hyphens when trimHyphens is true', () => {
+      expect(sanitizeSlug('  My-Cool-Site!  ')).toBe('my-cool-site');
+      expect(sanitizeSlug('-leading-trailing-')).toBe('leading-trailing');
+      expect(sanitizeSlug('special--chars@@@here')).toBe('special-chars-here');
+    });
+
+    it('preserves trailing hyphens when trimHyphens is false for live typing', () => {
+      expect(sanitizeSlug('my-', false)).toBe('my-');
+      expect(sanitizeSlug('my-cool-', false)).toBe('my-cool-');
+    });
   });
 });

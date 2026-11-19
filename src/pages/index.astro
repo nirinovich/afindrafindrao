@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import '../styles/global.css';
 ---
 
 <html lang="en">
@@ -47,6 +48,7 @@ export const prerender = false;
         <!-- Error Alert Banner (with tactile feedback) -->
         <div
           id="error-banner"
+          role="alert"
           class="hidden mb-6 p-4 bg-red-50/90 border border-red-200 rounded-2xl flex items-start space-x-3 text-left transition-all"
         >
           <div class="w-5 h-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
@@ -55,7 +57,7 @@ export const prerender = false;
             </svg>
           </div>
           <div class="flex-1">
-            <p id="error-title" class="text-xs font-bold text-red-900">Upload Error</p>
+            <p id="error-title" class="text-xs font-bold text-red-900">Deployment Error</p>
             <p id="error-message" class="text-xs text-red-700 mt-0.5 leading-relaxed">Please choose a valid file.</p>
           </div>
           <button
@@ -125,6 +127,8 @@ export const prerender = false;
             <button
               id="accordion-toggle-btn"
               type="button"
+              aria-expanded="false"
+              aria-controls="accordion-content"
               class="w-full p-3.5 px-4 flex items-center justify-between text-left hover:bg-zinc-100/60 transition-colors"
             >
               <div class="flex items-center space-x-2">
@@ -330,6 +334,9 @@ export const prerender = false;
     <!-- Recent Deployments Slide-Over Drawer Container -->
     <aside
       id="recent-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Recent Deployments"
       class="fixed inset-y-0 right-0 w-full max-w-sm bg-white/95 backdrop-blur-2xl border-l border-zinc-200 shadow-2xl z-40 transform translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between"
     >
       <!-- Drawer Header -->
@@ -362,7 +369,7 @@ export const prerender = false;
           type="button"
           class="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors"
         >
-          Clear History
+          Clear Recent Deployments
         </button>
         <span class="text-[11px] text-zinc-400">Browser Storage</span>
       </div>
@@ -633,7 +640,9 @@ export const prerender = false;
         if (fileNameEl) fileNameEl.textContent = file.name;
         if (fileSizeEl) fileSizeEl.textContent = formatBytes(file.size);
 
-        rollNewSlug();
+        if (!slugInput || !slugInput.value.trim()) {
+          rollNewSlug();
+        }
         updateSettingsSummary();
 
         dropzoneState?.classList.add('hidden');
@@ -661,17 +670,26 @@ export const prerender = false;
         if (isClosed) {
           accordionContent?.classList.remove('hidden');
           accordionArrow?.classList.add('rotate-180');
+          accordionToggleBtn?.setAttribute('aria-expanded', 'true');
         } else {
           accordionContent?.classList.add('hidden');
           accordionArrow?.classList.remove('rotate-180');
+          accordionToggleBtn?.setAttribute('aria-expanded', 'false');
         }
       });
 
-      // Slug input real-time sanitization
+      // Slug input real-time sanitization (allows hyphens while typing, trims on blur)
       slugInput?.addEventListener('input', () => {
-        const sanitized = sanitizeSlug(slugInput.value);
+        const sanitized = sanitizeSlug(slugInput.value, false);
         if (slugInput.value !== sanitized) {
           slugInput.value = sanitized;
+        }
+      });
+
+      slugInput?.addEventListener('blur', () => {
+        const trimmed = sanitizeSlug(slugInput.value, true);
+        if (slugInput.value !== trimmed) {
+          slugInput.value = trimmed;
         }
       });
 
@@ -742,7 +760,7 @@ export const prerender = false;
           formData.append('file', selectedFile);
 
           if (slugInput?.value.trim()) {
-            formData.append('slug', slugInput.value.trim());
+            formData.append('slug', sanitizeSlug(slugInput.value.trim(), true));
           }
 
           if (expirySelect?.value) {

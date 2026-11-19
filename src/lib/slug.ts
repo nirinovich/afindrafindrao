@@ -18,11 +18,16 @@ export function generateRandomSlug(): string {
   return `${adj}-${noun}-${num}`;
 }
 
-export function sanitizeSlug(input: string): string {
-  return input
+export function sanitizeSlug(input: string, trimHyphens = true): string {
+  let result = input
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
+    .replace(/-+/g, '-');
+
+  if (trimHyphens) {
+    result = result.replace(/^-|-$/g, '');
+  }
+
+  return result;
 }

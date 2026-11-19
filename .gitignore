@@ -1,6 +1,7 @@
 # Build and distribution
 dist/
 .astro/
+.wrangler/
 
 # Dependencies
 node_modules/
