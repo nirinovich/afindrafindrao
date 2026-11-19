@@ -575,10 +575,34 @@ import '../styles/global.css';
         });
       }
 
-      function openDrawer() {
+      async function openDrawer() {
         renderRecentList();
         recentDrawerBackdrop?.classList.remove('hidden');
         recentDrawer?.classList.remove('translate-x-full');
+
+        try {
+          const res = await fetch('/files');
+          if (res.ok) {
+            const files = await res.json();
+            if (Array.isArray(files) && files.length > 0) {
+              for (const f of files) {
+                if (!f.id) continue;
+                saveRecentDeployment({
+                  slug: f.expediteur || f.id,
+                  url: f.lien || `https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/download/${f.id}`,
+                  createdAt: new Date().toISOString(),
+                  expiresAt: f.expireLe ? new Date(f.expireLe).toISOString() : null,
+                  fileCount: 1,
+                  size: f.tailleOctets || 0,
+                  isProtected: !!(f.message && f.message.includes('[Protected')),
+                });
+              }
+              renderRecentList();
+            }
+          }
+        } catch {
+          // ignore offline sync
+        }
       }
 
       function closeDrawer() {
