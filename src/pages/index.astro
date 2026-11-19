@@ -10,9 +10,9 @@ export const prerender = false;
     <title>Afindrafindrao · Serverless Instant Sharing</title>
   </head>
   <body class="bg-zinc-50 text-zinc-900 antialiased min-h-screen flex flex-col items-center justify-between selection:bg-indigo-500 selection:text-white relative overflow-x-hidden">
-    <!-- Subtle Background Ambient Light -->
+    <!-- Subtle Ambient Backdrop Grid -->
     <div class="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:24px_24px] opacity-70 pointer-events-none"></div>
-    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-b from-indigo-100/50 via-purple-50/20 to-transparent blur-3xl -z-10 pointer-events-none"></div>
+    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-gradient-to-b from-indigo-100/40 via-purple-50/20 to-transparent blur-3xl -z-10 pointer-events-none"></div>
 
     <!-- Navigation Header -->
     <header class="w-full max-w-5xl mx-auto px-6 py-8 flex items-center justify-between z-10">
@@ -22,7 +22,7 @@ export const prerender = false;
         </div>
         <span class="font-semibold text-zinc-900 tracking-tight text-lg">Afindrafindrao</span>
       </div>
-      <div class="flex items-center space-x-2 text-xs font-medium text-zinc-500 bg-white/70 backdrop-blur-md px-3 py-1.5 rounded-full border border-zinc-200/60 shadow-sm">
+      <div class="flex items-center space-x-2 text-xs font-medium text-zinc-500 bg-white/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-zinc-200/60 shadow-sm">
         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
         <span>Edge Network Active</span>
       </div>
@@ -39,10 +39,10 @@ export const prerender = false;
         </p>
       </div>
 
-      <!-- Interactive Deployment Card -->
+      <!-- Interactive Apple-Grade Deployment Card -->
       <div
         id="deployment-card"
-        class="bg-white/80 backdrop-blur-xl border border-zinc-200/80 rounded-3xl p-6 sm:p-8 shadow-xl shadow-zinc-900/5 transition-all duration-300 relative"
+        class="bg-white/80 backdrop-blur-xl border border-white/60 ring-1 ring-zinc-200/80 rounded-3xl p-6 sm:p-8 shadow-2xl shadow-zinc-900/5 transition-all duration-300 relative"
       >
         <!-- Error Alert Banner (with tactile feedback) -->
         <div
@@ -73,7 +73,7 @@ export const prerender = false;
         <div id="dropzone-state">
           <div
             id="dropzone"
-            class="border-2 border-dashed border-zinc-300 hover:border-indigo-500 hover:bg-indigo-50/30 rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center group"
+            class="border-2 border-dashed border-zinc-300 hover:border-indigo-500 hover:bg-indigo-50/20 rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200 flex flex-col items-center justify-center group active:scale-[0.99]"
           >
             <input
               type="file"
@@ -111,7 +111,7 @@ export const prerender = false;
             <button
               id="remove-file-btn"
               type="button"
-              class="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+              class="p-2 text-zinc-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors active:scale-95"
               title="Remove file"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -136,7 +136,7 @@ export const prerender = false;
               </div>
               <div class="flex items-center space-x-2">
                 <span id="settings-summary-badge" class="text-[11px] font-medium text-zinc-500 bg-white px-2 py-0.5 rounded-full border border-zinc-200">
-                  Expires: 7 Days · Public
+                  7 Days · Public
                 </span>
                 <svg id="accordion-arrow" class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -166,7 +166,6 @@ export const prerender = false;
                     class="p-2 text-zinc-400 hover:text-indigo-600 transition-colors"
                     title="Generate new friendly slug"
                   >
-                    <!-- Dice / Refresh Icon -->
                     <svg class="w-4 h-4 transition-transform active:rotate-180 duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
@@ -251,7 +250,7 @@ export const prerender = false;
           </div>
         </div>
 
-        <!-- State: Success -->
+        <!-- State: Success with QR Code & Morphing Feedback -->
         <div id="success-state" class="hidden space-y-6 text-center">
           <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
             <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -263,31 +262,44 @@ export const prerender = false;
             <p id="success-stats" class="text-xs text-zinc-500 mt-1">Your deployment is live and ready to be shared</p>
           </div>
 
-          <div class="p-3 bg-zinc-100 rounded-xl border border-zinc-200/80 flex items-center justify-between text-left">
-            <span id="deployment-url" class="text-xs font-mono text-indigo-600 truncate pr-2 select-all"></span>
+          <!-- URL Link Box with Morphing Copy Button -->
+          <div class="p-3 bg-zinc-100/80 rounded-2xl border border-zinc-200/80 flex items-center justify-between text-left">
+            <span id="deployment-url" class="text-xs font-mono text-indigo-600 truncate pr-2 select-all font-medium"></span>
             <button
               id="copy-url-btn"
               type="button"
-              class="px-3 py-1.5 bg-white text-zinc-700 hover:text-zinc-950 text-xs font-medium rounded-lg border border-zinc-200 shadow-sm hover:shadow transition-all shrink-0"
+              class="px-3.5 py-1.5 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-950 text-xs font-semibold rounded-xl border border-zinc-200 shadow-sm transition-all duration-200 flex items-center space-x-1.5 shrink-0 active:scale-95"
             >
-              Copy
+              <svg id="copy-icon" class="w-3.5 h-3.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="copy-text">Copy</span>
             </button>
           </div>
 
-          <div class="flex items-center space-x-3">
+          <!-- Vector QR Code Frame -->
+          <div class="flex flex-col items-center justify-center p-4 bg-zinc-50 rounded-2xl border border-zinc-200/60 max-w-[220px] mx-auto shadow-sm">
+            <div id="qr-container" class="rounded-xl overflow-hidden p-2 bg-white shadow-inner flex items-center justify-center">
+              <!-- Inline Dynamic SVG rendered here -->
+            </div>
+            <p class="text-[11px] font-medium text-zinc-400 mt-2">Scan to view on mobile</p>
+          </div>
+
+          <!-- Bottom Action Buttons -->
+          <div class="flex items-center space-x-3 pt-2">
             <a
               id="open-deployment-link"
               href="#"
               target="_blank"
               rel="noopener noreferrer"
-              class="flex-1 py-3 px-4 bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs rounded-xl shadow-md transition-all text-center"
+              class="flex-1 py-3 px-4 bg-zinc-950 hover:bg-zinc-800 text-white font-medium text-xs rounded-xl shadow-md transition-all text-center active:scale-[0.98]"
             >
               Open Deployment ↗
             </a>
             <button
               id="deploy-another-btn"
               type="button"
-              class="py-3 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-medium text-xs rounded-xl transition-all"
+              class="py-3 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-medium text-xs rounded-xl transition-all active:scale-[0.98]"
             >
               Deploy Another
             </button>
@@ -304,6 +316,7 @@ export const prerender = false;
     <!-- Client-Side TypeScript State Machine -->
     <script>
       import { generateRandomSlug, sanitizeSlug } from '../lib/slug';
+      import { generateQrSvg } from '../lib/qrcode';
 
       const MAX_SIZE = 25 * 1024 * 1024; // 25MB
       let selectedFile: File | null = null;
@@ -323,12 +336,15 @@ export const prerender = false;
       const deploymentUrlEl = document.getElementById('deployment-url');
       const openLinkEl = document.getElementById('open-deployment-link') as HTMLAnchorElement;
       const copyUrlBtn = document.getElementById('copy-url-btn');
+      const copyTextEl = document.getElementById('copy-text');
+      const copyIconEl = document.getElementById('copy-icon');
       const deployAnotherBtn = document.getElementById('deploy-another-btn');
       const errorBanner = document.getElementById('error-banner');
       const errorTitleEl = document.getElementById('error-title');
       const errorMessageEl = document.getElementById('error-message');
       const dismissErrorBtn = document.getElementById('dismiss-error-btn');
       const successStatsEl = document.getElementById('success-stats');
+      const qrContainer = document.getElementById('qr-container');
 
       // Accordion elements
       const accordionToggleBtn = document.getElementById('accordion-toggle-btn');
@@ -356,7 +372,9 @@ export const prerender = false;
         if (errorMessageEl) errorMessageEl.textContent = message;
         errorBanner?.classList.remove('hidden');
 
-        if (card) {
+        // Check prefers-reduced-motion
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (card && !prefersReducedMotion) {
           card.classList.remove('animate-shake');
           void card.offsetWidth;
           card.classList.add('animate-shake');
@@ -558,6 +576,12 @@ export const prerender = false;
 
             if (deploymentUrlEl) deploymentUrlEl.textContent = data.url;
             if (openLinkEl) openLinkEl.href = data.url;
+
+            // Generate instant client-side Vector QR code
+            if (qrContainer) {
+              qrContainer.innerHTML = generateQrSvg(data.url, { size: 140 });
+            }
+
             if (successStatsEl) {
               const countText = `${data.fileCount} file${data.fileCount > 1 ? 's' : ''} (${formatBytes(data.size)})`;
               const secText = data.isProtected ? '🔒 Password Protected' : 'Public';
@@ -576,14 +600,24 @@ export const prerender = false;
         }
       });
 
+      // Animated Morphing Copy Button
       copyUrlBtn?.addEventListener('click', async () => {
         const text = deploymentUrlEl?.textContent || '';
         if (text) {
           await navigator.clipboard.writeText(text);
-          if (copyUrlBtn) {
-            copyUrlBtn.textContent = 'Copied!';
+
+          // Morph to checkmark state
+          if (copyUrlBtn && copyTextEl && copyIconEl) {
+            copyUrlBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+            copyTextEl.textContent = 'Copied!';
+            copyIconEl.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />';
+            copyIconEl.classList.add('text-emerald-600');
+
             setTimeout(() => {
-              copyUrlBtn.textContent = 'Copy';
+              copyUrlBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+              copyTextEl.textContent = 'Copy';
+              copyIconEl.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />';
+              copyIconEl.classList.remove('text-emerald-600');
             }, 2000);
           }
         }
