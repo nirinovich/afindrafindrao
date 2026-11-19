@@ -1,0 +1,49 @@
+export interface DeploymentRecord {
+  slug: string;
+  url: string;
+  createdAt: string;
+  expiresAt: string | null;
+  fileCount: number;
+  size: number;
+  isProtected: boolean;
+}
+
+const STORAGE_KEY = 'afindrafindrao_recent_deployments';
+const MAX_RECENT = 20;
+
+export function getRecentDeployments(): DeploymentRecord[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentDeployment(record: DeploymentRecord): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const current = getRecentDeployments().filter((item) => item.slug !== record.slug);
+    const updated = [record, ...current].slice(0, MAX_RECENT);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // ignore local storage quota / access exceptions
+  }
+}
+
+export function clearRecentDeployments(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function isDeploymentExpired(record: DeploymentRecord): boolean {
+  if (!record.expiresAt) return false;
+  return new Date(record.expiresAt).getTime() <= Date.now();
+}

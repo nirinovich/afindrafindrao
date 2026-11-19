@@ -308,6 +308,66 @@ export const prerender = false;
       </div>
     </main>
 
+    <!-- Floating Recent Deployments Trigger Button -->
+    <button
+      id="open-recent-drawer-btn"
+      type="button"
+      class="fixed bottom-6 right-6 z-20 px-4 py-2.5 bg-white/90 backdrop-blur-xl border border-zinc-200/90 text-zinc-800 text-xs font-semibold rounded-full shadow-lg shadow-zinc-900/5 hover:shadow-xl hover:bg-white active:scale-95 transition-all flex items-center space-x-2"
+    >
+      <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>Recent</span>
+      <span id="recent-count-pill" class="px-1.5 py-0.5 text-[10px] bg-zinc-100 text-zinc-600 rounded-full font-mono">0</span>
+    </button>
+
+    <!-- Recent Deployments Slide-Over Drawer Backdrop -->
+    <div
+      id="recent-drawer-backdrop"
+      class="fixed inset-0 bg-black/20 backdrop-blur-sm z-30 hidden transition-opacity"
+    ></div>
+
+    <!-- Recent Deployments Slide-Over Drawer Container -->
+    <aside
+      id="recent-drawer"
+      class="fixed inset-y-0 right-0 w-full max-w-sm bg-white/95 backdrop-blur-2xl border-l border-zinc-200 shadow-2xl z-40 transform translate-x-full transition-transform duration-300 ease-out flex flex-col justify-between"
+    >
+      <!-- Drawer Header -->
+      <div class="p-6 border-b border-zinc-200/80 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-zinc-950">Recent Deployments</h2>
+          <p class="text-[11px] text-zinc-500 mt-0.5">Stored locally on this device</p>
+        </div>
+        <button
+          id="close-recent-drawer-btn"
+          type="button"
+          class="p-2 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 rounded-xl transition-colors active:scale-95"
+          title="Close drawer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Drawer List Items -->
+      <div id="recent-list-container" class="flex-1 overflow-y-auto p-6 space-y-3">
+        <!-- Rendered dynamically via TS -->
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="p-4 border-t border-zinc-200/80 bg-zinc-50 flex items-center justify-between">
+        <button
+          id="clear-recent-btn"
+          type="button"
+          class="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors"
+        >
+          Clear History
+        </button>
+        <span class="text-[11px] text-zinc-400">Browser Storage</span>
+      </div>
+    </aside>
+
     <!-- Footer -->
     <footer class="w-full max-w-5xl mx-auto px-6 py-6 text-center text-xs text-zinc-500 z-10">
       Built with Astro, TailwindCSS & Cloudflare Workers.
@@ -317,6 +377,13 @@ export const prerender = false;
     <script>
       import { generateRandomSlug, sanitizeSlug } from '../lib/slug';
       import { generateQrSvg } from '../lib/qrcode';
+      import {
+        getRecentDeployments,
+        saveRecentDeployment,
+        clearRecentDeployments,
+        isDeploymentExpired,
+        type DeploymentRecord,
+      } from '../lib/storage';
 
       const MAX_SIZE = 25 * 1024 * 1024; // 25MB
       let selectedFile: File | null = null;
@@ -359,6 +426,15 @@ export const prerender = false;
       const passwordInput = document.getElementById('password-input') as HTMLInputElement;
       const togglePasswordVisibilityBtn = document.getElementById('toggle-password-visibility-btn');
 
+      // Drawer elements
+      const openRecentDrawerBtn = document.getElementById('open-recent-drawer-btn');
+      const closeRecentDrawerBtn = document.getElementById('close-recent-drawer-btn');
+      const recentDrawer = document.getElementById('recent-drawer');
+      const recentDrawerBackdrop = document.getElementById('recent-drawer-backdrop');
+      const recentCountPill = document.getElementById('recent-count-pill');
+      const recentListContainer = document.getElementById('recent-list-container');
+      const clearRecentBtn = document.getElementById('clear-recent-btn');
+
       function formatBytes(bytes: number): string {
         if (bytes === 0) return '0 B';
         const k = 1024;
@@ -372,7 +448,6 @@ export const prerender = false;
         if (errorMessageEl) errorMessageEl.textContent = message;
         errorBanner?.classList.remove('hidden');
 
-        // Check prefers-reduced-motion
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (card && !prefersReducedMotion) {
           card.classList.remove('animate-shake');
@@ -399,6 +474,121 @@ export const prerender = false;
           slugInput.value = generateRandomSlug();
         }
       }
+
+      function renderRecentList() {
+        const list = getRecentDeployments();
+        if (recentCountPill) {
+          recentCountPill.textContent = list.length.toString();
+        }
+
+        if (!recentListContainer) return;
+
+        if (list.length === 0) {
+          recentListContainer.innerHTML = `
+            <div class="py-12 text-center text-zinc-400">
+              <svg class="w-8 h-8 mx-auto mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p class="text-xs font-medium">No recent deployments yet.</p>
+              <p class="text-[11px] mt-0.5">Deployments you publish will appear here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        recentListContainer.innerHTML = list
+          .map((item) => {
+            const expired = isDeploymentExpired(item);
+            let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            let badgeText = 'Active';
+
+            if (expired) {
+              badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+              badgeText = 'Expired';
+            } else if (!item.expiresAt) {
+              badgeClass = 'bg-blue-50 text-blue-700 border-blue-200';
+              badgeText = 'Permanent';
+            }
+
+            const secBadge = item.isProtected
+              ? `<span class="text-[10px] text-zinc-500 font-medium ml-1">🔒 Protected</span>`
+              : '';
+
+            return `
+              <div class="p-3.5 bg-zinc-50 hover:bg-zinc-100/70 rounded-2xl border border-zinc-200/80 transition-colors">
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-mono font-semibold text-zinc-900 truncate max-w-[170px]">
+                    /s/${item.slug}/
+                  </span>
+                  <div class="flex items-center space-x-1">
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badgeClass}">
+                      ${badgeText}
+                    </span>
+                    ${secBadge}
+                  </div>
+                </div>
+                <p class="text-[11px] text-zinc-400 mb-2">
+                  ${item.fileCount} file${item.fileCount > 1 ? 's' : ''} · ${formatBytes(item.size)}
+                </p>
+                <div class="flex items-center space-x-2">
+                  <a
+                    href="${item.url}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex-1 py-1 px-2.5 bg-white text-zinc-700 hover:text-zinc-950 text-[11px] font-medium rounded-lg border border-zinc-200 text-center shadow-sm"
+                  >
+                    Open ↗
+                  </a>
+                  <button
+                    type="button"
+                    class="copy-recent-item-btn py-1 px-2.5 bg-white text-zinc-700 hover:text-zinc-950 text-[11px] font-medium rounded-lg border border-zinc-200 shadow-sm"
+                    data-url="${item.url}"
+                  >
+                    Copy
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Wire up copy buttons in list
+        document.querySelectorAll('.copy-recent-item-btn').forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            const target = e.currentTarget as HTMLElement;
+            const url = target.getAttribute('data-url');
+            if (url) {
+              await navigator.clipboard.writeText(url);
+              target.textContent = 'Copied!';
+              setTimeout(() => {
+                target.textContent = 'Copy';
+              }, 1500);
+            }
+          });
+        });
+      }
+
+      function openDrawer() {
+        renderRecentList();
+        recentDrawerBackdrop?.classList.remove('hidden');
+        recentDrawer?.classList.remove('translate-x-full');
+      }
+
+      function closeDrawer() {
+        recentDrawer?.classList.add('translate-x-full');
+        recentDrawerBackdrop?.classList.add('hidden');
+      }
+
+      openRecentDrawerBtn?.addEventListener('click', openDrawer);
+      closeRecentDrawerBtn?.addEventListener('click', closeDrawer);
+      recentDrawerBackdrop?.addEventListener('click', closeDrawer);
+
+      clearRecentBtn?.addEventListener('click', () => {
+        if (confirm('Clear all recent deployments stored on this device?')) {
+          clearRecentDeployments();
+          renderRecentList();
+        }
+      });
 
       function validateFile(file: File): { valid: boolean; error?: string } {
         const name = file.name.toLowerCase();
@@ -582,6 +772,19 @@ export const prerender = false;
               qrContainer.innerHTML = generateQrSvg(data.url, { size: 140 });
             }
 
+            // Save to recent deployments in localStorage
+            saveRecentDeployment({
+              slug: data.slug,
+              url: data.url,
+              createdAt: new Date().toISOString(),
+              expiresAt: data.expiresAt,
+              fileCount: data.fileCount,
+              size: data.size,
+              isProtected: data.isProtected,
+            });
+
+            renderRecentList();
+
             if (successStatsEl) {
               const countText = `${data.fileCount} file${data.fileCount > 1 ? 's' : ''} (${formatBytes(data.size)})`;
               const secText = data.isProtected ? '🔒 Password Protected' : 'Public';
@@ -606,7 +809,6 @@ export const prerender = false;
         if (text) {
           await navigator.clipboard.writeText(text);
 
-          // Morph to checkmark state
           if (copyUrlBtn && copyTextEl && copyIconEl) {
             copyUrlBtn.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
             copyTextEl.textContent = 'Copied!';
@@ -622,6 +824,9 @@ export const prerender = false;
           }
         }
       });
+
+      // Initialize recent deployments badge on load
+      renderRecentList();
     </script>
   </body>
 </html>
