@@ -589,7 +589,7 @@ import '../styles/global.css';
                 if (!f.id) continue;
                 saveRecentDeployment({
                   slug: f.expediteur || f.id,
-                  url: f.lien || `https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/download/${f.id}`,
+                  url: `/d/${f.id}`,
                   createdAt: new Date().toISOString(),
                   expiresAt: f.expireLe ? new Date(f.expireLe).toISOString() : null,
                   fileCount: 1,

@@ -113,7 +113,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       if (backendRes.ok) {
         const backendData = (await backendRes.json()) as any;
         if (backendData.succes && backendData.id) {
-          deploymentUrl = `${BACKEND_URL}/download/${backendData.id}`;
+          deploymentUrl = `${origin}/d/${backendData.id}`;
           transferId = backendData.id;
         }
       }

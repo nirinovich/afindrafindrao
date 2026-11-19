@@ -39,7 +39,7 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     expect(data.success).toBe(true);
     expect(data.fileCount).toBe(1);
     expect(data.size).toBe(htmlContent.length);
-    expect(data.url).toMatch(/(\/s\/|\/download\/)/);
+    expect(data.url).toMatch(/(\/s\/|\/download\/|\/d\/)/);
   });
 
   it('accepts custom slug and respects formatting', async () => {
@@ -53,7 +53,7 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(data.slug).toBe('my-custom-portfolio-2026');
-    expect(data.url).toMatch(/(\/s\/my-custom-portfolio-2026\/|\/download\/)/);
+    expect(data.url).toMatch(/(\/s\/my-custom-portfolio-2026\/|\/download\/|\/d\/)/);
   });
 
   it('calculates expiration timestamp according to expiresIn preset', async () => {
