@@ -40,6 +40,77 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     expect(data.url).toContain(`/s/${data.slug}/`);
   });
 
+  it('accepts custom slug and respects formatting', async () => {
+    const formData = new FormData();
+    const file = new File(['<h1>Test</h1>'], 'index.html', { type: 'text/html' });
+    formData.append('file', file);
+    formData.append('slug', 'my-Custom-Portfolio-2026');
+
+    const response = await POST(createMockAstroContext(formData));
+
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.slug).toBe('my-custom-portfolio-2026');
+    expect(data.url).toContain('/s/my-custom-portfolio-2026/');
+  });
+
+  it('calculates expiration timestamp according to expiresIn preset', async () => {
+    const formData = new FormData();
+    const file = new File(['<h1>Test</h1>'], 'index.html', { type: 'text/html' });
+    formData.append('file', file);
+    formData.append('expiresIn', '24h');
+
+    const before = Date.now();
+    const response = await POST(createMockAstroContext(formData));
+    const after = Date.now();
+
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.expiresAt).toBeDefined();
+
+    const expiryTime = new Date(data.expiresAt).getTime();
+    const expectedApprox = before + 24 * 60 * 60 * 1000;
+    expect(Math.abs(expiryTime - expectedApprox)).toBeLessThan(5000);
+  });
+
+  it('returns expiresAt as null when expiresIn is never', async () => {
+    const formData = new FormData();
+    const file = new File(['<h1>Test</h1>'], 'index.html', { type: 'text/html' });
+    formData.append('file', file);
+    formData.append('expiresIn', 'never');
+
+    const response = await POST(createMockAstroContext(formData));
+
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.expiresAt).toBeNull();
+  });
+
+  it('sets isProtected flag and password verification metadata when password is provided', async () => {
+    const formData = new FormData();
+    const file = new File(['<h1>Secret</h1>'], 'index.html', { type: 'text/html' });
+    formData.append('file', file);
+    formData.append('password', 'super-secret-123');
+
+    const response = await POST(createMockAstroContext(formData));
+
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.isProtected).toBe(true);
+  });
+
+  it('sets isProtected to false when password is empty', async () => {
+    const formData = new FormData();
+    const file = new File(['<h1>Public</h1>'], 'index.html', { type: 'text/html' });
+    formData.append('file', file);
+
+    const response = await POST(createMockAstroContext(formData));
+
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.isProtected).toBe(false);
+  });
+
   it('accepts a .zip archive, strips top-level wrapper, and counts assets', async () => {
     const zipped = zipSync({
       'site-bundle/index.html': strToU8('<h1>Bundled</h1>'),

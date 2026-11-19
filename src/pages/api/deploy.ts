@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { generateRandomSlug, sanitizeSlug } from '../../lib/slug';
 import { processUploadFile } from '../../lib/archive';
+import { calculateExpirationDate, hashPassword } from '../../lib/security';
 
 export const prerender = false;
 
@@ -38,6 +39,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       );
     }
 
+    // Slug extraction and sanitation
     const customSlug = formData.get('slug');
     let slug = typeof customSlug === 'string' && customSlug.trim()
       ? sanitizeSlug(customSlug)
@@ -46,6 +48,18 @@ export const POST: APIRoute = async ({ request, url }) => {
     if (!slug) {
       slug = generateRandomSlug();
     }
+
+    // Expiration calculation
+    const expiresIn = formData.get('expiresIn');
+    const expiresAt = calculateExpirationDate(
+      typeof expiresIn === 'string' ? expiresIn : '7d'
+    );
+
+    // Password protection handling
+    const rawPassword = formData.get('password');
+    const passwordStr = typeof rawPassword === 'string' ? rawPassword.trim() : '';
+    const isProtected = passwordStr.length > 0;
+    const passwordHash = isProtected ? await hashPassword(passwordStr) : null;
 
     const origin = url.origin || 'http://localhost:4321';
     const deploymentUrl = `${origin}/s/${slug}/`;
@@ -58,6 +72,8 @@ export const POST: APIRoute = async ({ request, url }) => {
         fileCount: processed.fileCount,
         size: file.size,
         isPdf: !!processed.isPdf,
+        expiresAt,
+        isProtected,
       }),
       {
         status: 200,

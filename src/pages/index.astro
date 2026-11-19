@@ -96,7 +96,8 @@ export const prerender = false;
         </div>
 
         <!-- State: File Selected & Ready to Publish -->
-        <div id="selected-state" class="hidden space-y-5">
+        <div id="selected-state" class="hidden space-y-4">
+          <!-- File Summary Pill -->
           <div class="flex items-center justify-between p-4 bg-zinc-100/70 rounded-2xl border border-zinc-200/60">
             <div class="flex items-center space-x-3 overflow-hidden">
               <div id="file-type-badge" class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 font-bold text-xs uppercase">
@@ -119,6 +120,116 @@ export const prerender = false;
             </button>
           </div>
 
+          <!-- Progressive Disclosure Accordion: Deployment Settings -->
+          <div class="border border-zinc-200/80 rounded-2xl overflow-hidden bg-zinc-50/50 transition-all">
+            <button
+              id="accordion-toggle-btn"
+              type="button"
+              class="w-full p-3.5 px-4 flex items-center justify-between text-left hover:bg-zinc-100/60 transition-colors"
+            >
+              <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-xs font-semibold text-zinc-800">Deployment Settings</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                <span id="settings-summary-badge" class="text-[11px] font-medium text-zinc-500 bg-white px-2 py-0.5 rounded-full border border-zinc-200">
+                  Expires: 7 Days · Public
+                </span>
+                <svg id="accordion-arrow" class="w-3.5 h-3.5 text-zinc-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </button>
+
+            <!-- Accordion Content Panel -->
+            <div id="accordion-content" class="hidden p-4 pt-1 space-y-4 border-t border-zinc-200/60">
+              <!-- Custom Slug Control -->
+              <div>
+                <label for="slug-input" class="block text-xs font-medium text-zinc-700 mb-1">
+                  Custom Slug / Link Path
+                </label>
+                <div class="flex items-center rounded-xl bg-white border border-zinc-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 overflow-hidden transition-all">
+                  <span class="pl-3 pr-1 text-xs text-zinc-400 select-none font-mono">/s/</span>
+                  <input
+                    type="text"
+                    id="slug-input"
+                    class="flex-1 py-2 text-xs font-mono text-zinc-800 outline-none bg-transparent"
+                    placeholder="custom-slug"
+                    spellcheck="false"
+                  />
+                  <button
+                    id="reroll-slug-btn"
+                    type="button"
+                    class="p-2 text-zinc-400 hover:text-indigo-600 transition-colors"
+                    title="Generate new friendly slug"
+                  >
+                    <!-- Dice / Refresh Icon -->
+                    <svg class="w-4 h-4 transition-transform active:rotate-180 duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </button>
+                </div>
+                <p class="text-[11px] text-zinc-400 mt-1">Leave as generated or personalize using lowercase letters, numbers, and hyphens.</p>
+              </div>
+
+              <!-- Expiration Preset Select -->
+              <div>
+                <label for="expiry-select" class="block text-xs font-medium text-zinc-700 mb-1">
+                  Expiration Duration
+                </label>
+                <select
+                  id="expiry-select"
+                  class="w-full py-2 px-3 text-xs text-zinc-800 bg-white border border-zinc-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all"
+                >
+                  <option value="24h">24 Hours</option>
+                  <option value="7d" selected>7 Days (Default)</option>
+                  <option value="30d">30 Days</option>
+                  <option value="never">Permanent (Never Expire)</option>
+                </select>
+              </div>
+
+              <!-- Password Gate Control -->
+              <div class="space-y-2 pt-1 border-t border-zinc-200/40">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <span class="text-xs font-medium text-zinc-700 block">Password Protection</span>
+                    <span class="text-[11px] text-zinc-400 block">Require a passphrase to access your deployment</span>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="password-toggle" class="sr-only peer" />
+                    <div class="w-9 h-5 bg-zinc-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-zinc-900"></div>
+                  </label>
+                </div>
+
+                <div id="password-field-container" class="hidden pt-1">
+                  <div class="relative flex items-center rounded-xl bg-white border border-zinc-200 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 overflow-hidden">
+                    <input
+                      type="password"
+                      id="password-input"
+                      placeholder="Enter passkey"
+                      class="w-full py-2 pl-3 pr-9 text-xs text-zinc-800 outline-none bg-transparent"
+                    />
+                    <button
+                      id="toggle-password-visibility-btn"
+                      type="button"
+                      class="absolute right-2.5 text-zinc-400 hover:text-zinc-600"
+                      title="Show/hide password"
+                    >
+                      <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Publish Action Button -->
           <button
             id="deploy-btn"
             type="button"
@@ -192,6 +303,8 @@ export const prerender = false;
 
     <!-- Client-Side TypeScript State Machine -->
     <script>
+      import { generateRandomSlug, sanitizeSlug } from '../lib/slug';
+
       const MAX_SIZE = 25 * 1024 * 1024; // 25MB
       let selectedFile: File | null = null;
 
@@ -217,6 +330,19 @@ export const prerender = false;
       const dismissErrorBtn = document.getElementById('dismiss-error-btn');
       const successStatsEl = document.getElementById('success-stats');
 
+      // Accordion elements
+      const accordionToggleBtn = document.getElementById('accordion-toggle-btn');
+      const accordionContent = document.getElementById('accordion-content');
+      const accordionArrow = document.getElementById('accordion-arrow');
+      const settingsSummaryBadge = document.getElementById('settings-summary-badge');
+      const slugInput = document.getElementById('slug-input') as HTMLInputElement;
+      const rerollSlugBtn = document.getElementById('reroll-slug-btn');
+      const expirySelect = document.getElementById('expiry-select') as HTMLSelectElement;
+      const passwordToggle = document.getElementById('password-toggle') as HTMLInputElement;
+      const passwordFieldContainer = document.getElementById('password-field-container');
+      const passwordInput = document.getElementById('password-input') as HTMLInputElement;
+      const togglePasswordVisibilityBtn = document.getElementById('toggle-password-visibility-btn');
+
       function formatBytes(bytes: number): string {
         if (bytes === 0) return '0 B';
         const k = 1024;
@@ -230,16 +356,30 @@ export const prerender = false;
         if (errorMessageEl) errorMessageEl.textContent = message;
         errorBanner?.classList.remove('hidden');
 
-        // Tactile shake animation
         if (card) {
           card.classList.remove('animate-shake');
-          void card.offsetWidth; // trigger reflow
+          void card.offsetWidth;
           card.classList.add('animate-shake');
         }
       }
 
       function clearError() {
         errorBanner?.classList.add('hidden');
+      }
+
+      function updateSettingsSummary() {
+        const expiryLabel = expirySelect?.options[expirySelect.selectedIndex]?.text || '7 Days';
+        const isPasswordSet = passwordToggle?.checked && passwordInput?.value.trim().length > 0;
+        const passLabel = isPasswordSet ? '🔒 Password' : 'Public';
+        if (settingsSummaryBadge) {
+          settingsSummaryBadge.textContent = `${expiryLabel} · ${passLabel}`;
+        }
+      }
+
+      function rollNewSlug() {
+        if (slugInput) {
+          slugInput.value = generateRandomSlug();
+        }
       }
 
       function validateFile(file: File): { valid: boolean; error?: string } {
@@ -285,6 +425,9 @@ export const prerender = false;
         if (fileNameEl) fileNameEl.textContent = file.name;
         if (fileSizeEl) fileSizeEl.textContent = formatBytes(file.size);
 
+        rollNewSlug();
+        updateSettingsSummary();
+
         dropzoneState?.classList.add('hidden');
         selectedState?.classList.remove('hidden');
         uploadingState?.classList.add('hidden');
@@ -294,12 +437,60 @@ export const prerender = false;
       function resetToDropzone() {
         selectedFile = null;
         if (fileInput) fileInput.value = '';
+        if (passwordInput) passwordInput.value = '';
+        if (passwordToggle) passwordToggle.checked = false;
+        passwordFieldContainer?.classList.add('hidden');
         clearError();
         dropzoneState?.classList.remove('hidden');
         selectedState?.classList.add('hidden');
         uploadingState?.classList.add('hidden');
         successState?.classList.add('hidden');
       }
+
+      // Accordion toggle
+      accordionToggleBtn?.addEventListener('click', () => {
+        const isClosed = accordionContent?.classList.contains('hidden');
+        if (isClosed) {
+          accordionContent?.classList.remove('hidden');
+          accordionArrow?.classList.add('rotate-180');
+        } else {
+          accordionContent?.classList.add('hidden');
+          accordionArrow?.classList.remove('rotate-180');
+        }
+      });
+
+      // Slug input real-time sanitization
+      slugInput?.addEventListener('input', () => {
+        const sanitized = sanitizeSlug(slugInput.value);
+        if (slugInput.value !== sanitized) {
+          slugInput.value = sanitized;
+        }
+      });
+
+      rerollSlugBtn?.addEventListener('click', rollNewSlug);
+
+      // Expiry change
+      expirySelect?.addEventListener('change', updateSettingsSummary);
+
+      // Password toggle
+      passwordToggle?.addEventListener('change', () => {
+        if (passwordToggle.checked) {
+          passwordFieldContainer?.classList.remove('hidden');
+          passwordInput?.focus();
+        } else {
+          passwordFieldContainer?.classList.add('hidden');
+          if (passwordInput) passwordInput.value = '';
+        }
+        updateSettingsSummary();
+      });
+
+      passwordInput?.addEventListener('input', updateSettingsSummary);
+
+      // Password eye toggle
+      togglePasswordVisibilityBtn?.addEventListener('click', () => {
+        if (!passwordInput) return;
+        passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+      });
 
       dismissErrorBtn?.addEventListener('click', clearError);
       dropzone?.addEventListener('click', () => fileInput?.click());
@@ -342,6 +533,18 @@ export const prerender = false;
           const formData = new FormData();
           formData.append('file', selectedFile);
 
+          if (slugInput?.value.trim()) {
+            formData.append('slug', slugInput.value.trim());
+          }
+
+          if (expirySelect?.value) {
+            formData.append('expiresIn', expirySelect.value);
+          }
+
+          if (passwordToggle?.checked && passwordInput?.value.trim()) {
+            formData.append('password', passwordInput.value.trim());
+          }
+
           const res = await fetch('/api/deploy', {
             method: 'POST',
             body: formData,
@@ -356,7 +559,10 @@ export const prerender = false;
             if (deploymentUrlEl) deploymentUrlEl.textContent = data.url;
             if (openLinkEl) openLinkEl.href = data.url;
             if (successStatsEl) {
-              successStatsEl.textContent = `${data.fileCount} file${data.fileCount > 1 ? 's' : ''} (${formatBytes(data.size)}) live on edge network.`;
+              const countText = `${data.fileCount} file${data.fileCount > 1 ? 's' : ''} (${formatBytes(data.size)})`;
+              const secText = data.isProtected ? '🔒 Password Protected' : 'Public';
+              const expText = data.expiresAt ? `Expires: ${new Date(data.expiresAt).toLocaleDateString()}` : 'No Expiration';
+              successStatsEl.textContent = `${countText} · ${secText} · ${expText}`;
             }
           } else {
             showError('Deployment Failed', data.error || 'Server rejected the deployment.');
