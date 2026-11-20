@@ -21,7 +21,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
   }
 
   try {
-    const backendApi = await resolveBackendApi((locals as any)?.runtime?.env?.BACKEND_API);
+    const backendApi = await resolveBackendApi((locals as any)?.backendApi);
 
     let upstreamRes: Response;
     if (backendApi && typeof backendApi.fetch === 'function') {

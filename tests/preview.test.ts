@@ -15,9 +15,7 @@ function createMockAstroContext(id?: string, localsEnv?: any): APIContext {
     url,
     clientAddress: '127.0.0.1',
     locals: {
-      runtime: {
-        env: localsEnv || {},
-      },
+      backendApi: localsEnv?.BACKEND_API,
     } as any,
     cookies: {} as any,
     redirect: (() => {}) as any,
@@ -90,5 +88,39 @@ describe('GET /api/preview/[id] (Preview Stream Proxy Seam)', () => {
     const response = await GET(context);
 
     expect(response.status).toBe(404);
+  });
+
+  it('does not access Astro.locals.runtime.env when runtime throws Astro v6 removal error', async () => {
+    const mockPdfContent = '%PDF-1.4 mock pdf content';
+    const mockBackendApi = {
+      fetch: vi.fn().mockResolvedValue(
+        new Response(mockPdfContent, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': 'attachment; filename="doc.pdf"',
+          },
+        })
+      ),
+    };
+
+    const throwingContext = {
+      request: new Request('http://localhost:4321/api/preview/test-cf'),
+      params: { id: 'test-cf' },
+      locals: {
+        backendApi: mockBackendApi,
+        get runtime() {
+          return {
+            get env() {
+              throw new Error("Astro.locals.runtime.env has been removed in Astro v6. Use 'import { env } from \"cloudflare:workers\"' instead.");
+            },
+          };
+        },
+      },
+    } as unknown as APIContext;
+
+    const response = await GET(throwingContext);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(mockPdfContent);
   });
 });
