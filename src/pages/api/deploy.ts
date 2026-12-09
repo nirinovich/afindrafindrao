@@ -1,29 +1,15 @@
 import type { APIRoute } from 'astro';
 import { generateRandomSlug, sanitizeSlug } from '../../lib/slug';
 import { processUploadFile } from '../../lib/archive';
-import { calculateExpirationDate, hashPassword } from '../../lib/security';
+import { calculateExpirationDate, generateToken, hashPassword, hashToken } from '../../lib/security';
+import { getCfEnv } from '../../lib/cf-env';
+import { inferContentType } from '../../lib/shares';
 
 export const prerender = false;
 
-const BACKEND_URL = 'https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev';
-
-function getDurationMinutes(expiresIn?: string | null): number {
-  switch (expiresIn) {
-    case '24h':
-      return 24 * 60;
-    case '7d':
-      return 7 * 24 * 60;
-    case '30d':
-      return 30 * 24 * 60;
-    case 'never':
-      return 365 * 24 * 60;
-    default:
-      return 7 * 24 * 60;
-  }
-}
-
 export const POST: APIRoute = async ({ request, url }) => {
   try {
+    const env = await getCfEnv();
     const formData = await request.formData();
     const file = formData.get('file');
 
@@ -31,13 +17,10 @@ export const POST: APIRoute = async ({ request, url }) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'No file provided. Please attach a valid file.',
+          error: 'Aucun fichier fourni. Veuillez joindre un fichier valide.',
           code: 'MISSING_FILE',
         }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
@@ -49,106 +32,109 @@ export const POST: APIRoute = async ({ request, url }) => {
           error: processed.errorMessage,
           code: processed.errorCode,
         }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // Slug extraction and sanitation
     const customSlug = formData.get('slug');
-    let slug = typeof customSlug === 'string' && customSlug.trim()
-      ? sanitizeSlug(customSlug)
-      : generateRandomSlug();
-
+    let slug =
+      typeof customSlug === 'string' && customSlug.trim()
+        ? sanitizeSlug(customSlug)
+        : generateRandomSlug();
     if (!slug) {
       slug = generateRandomSlug();
     }
 
-    // Expiration calculation
+    // Ensure slug uniqueness in D1
+    const existing = await env.DB.prepare('SELECT id FROM shares WHERE slug = ? LIMIT 1')
+      .bind(slug)
+      .first<{ id: string }>();
+    if (existing) {
+      slug = `${slug}-${generateRandomSlug().slice(0, 4)}`;
+    }
+
     const expiresIn = formData.get('expiresIn');
     const expiresInStr = typeof expiresIn === 'string' ? expiresIn : '7d';
     const expiresAt = calculateExpirationDate(expiresInStr);
 
-    // Password protection handling
     const rawPassword = formData.get('password');
     const passwordStr = typeof rawPassword === 'string' ? rawPassword.trim() : '';
     const isProtected = passwordStr.length > 0;
     const passwordHash = isProtected ? await hashPassword(passwordStr) : null;
 
-    const origin = url.origin || 'http://localhost:4321';
-    let deploymentUrl = `${origin}/s/${slug}/`;
-    let transferId: string | undefined = undefined;
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const manageToken = generateToken();
+    const manageTokenHash = await hashToken(manageToken);
+    const createdAt = new Date().toISOString();
 
-    // Wire directly to existing Cloudflare Worker backend
-    try {
-      const backendFormData = new FormData();
-      backendFormData.append('fichier', file);
-      backendFormData.append('nom', slug);
-      backendFormData.append('message', isProtected ? `[Protected:${passwordHash}]` : slug);
-      backendFormData.append('duree', getDurationMinutes(expiresInStr).toString());
+    const isZip = file.name.toLowerCase().endsWith('.zip');
+    const isZipSite = isZip && !!processed.hasIndexHtml ? 1 : 0;
+    const contentType = inferContentType(file.name, file.type);
 
-      let backendApi: any;
-      try {
-        const cf = await import('cloudflare:workers');
-        backendApi = cf.env?.BACKEND_API;
-      } catch {
-        // Not in workerd runtime
-      }
+    // Store raw file in R2
+    const rawBuffer = await file.arrayBuffer();
+    await env.SHARES_BUCKET.put(`shares/${id}/raw/${file.name}`, rawBuffer, {
+      httpMetadata: { contentType },
+    });
 
-      let backendRes: Response;
-      if (backendApi && typeof backendApi.fetch === 'function') {
-        backendRes = await backendApi.fetch(`${BACKEND_URL}/upload`, {
-          method: 'POST',
-          body: backendFormData,
-        });
-      } else {
-        backendRes = await fetch(`${BACKEND_URL}/upload`, {
-          method: 'POST',
-          body: backendFormData,
-        });
-      }
-
-      if (backendRes.ok) {
-        const backendData = (await backendRes.json()) as any;
-        if (backendData.succes && backendData.id) {
-          deploymentUrl = `${origin}/d/${backendData.id}`;
-          transferId = backendData.id;
-        }
-      }
-    } catch {
-      // In offline / mock test environments, fallback to standard tracer link
+    // Extract .zip static site entries into R2
+    if (isZipSite) {
+      await Promise.all(
+        Object.entries(processed.files).map(([entryPath, bytes]) =>
+          env.SHARES_BUCKET.put(`shares/${id}/site/${entryPath}`, bytes, {
+            httpMetadata: { contentType: inferContentType(entryPath) },
+          })
+        )
+      );
     }
+
+    await env.DB.prepare(
+      `INSERT INTO shares (id, slug, filename, content_type, size, is_zip_site, password_hash, manage_token_hash, expires_at, views, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+    )
+      .bind(
+        id,
+        slug,
+        file.name,
+        contentType,
+        file.size,
+        isZipSite,
+        passwordHash,
+        manageTokenHash,
+        expiresAt,
+        createdAt
+      )
+      .run();
+
+    const origin = url.origin || 'http://localhost:4321';
+    const shareUrl = isZipSite ? `${origin}/s/${slug}/` : `${origin}/d/${id}`;
 
     return new Response(
       JSON.stringify({
         success: true,
+        id,
+        transferId: id,
         slug,
-        transferId,
-        url: deploymentUrl,
+        url: shareUrl,
+        manageToken,
         fileCount: processed.fileCount,
         size: file.size,
         isPdf: !!processed.isPdf,
+        isZipSite: !!isZipSite,
         expiresAt,
         isProtected,
       }),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
-  } catch (err: any) {
+  } catch (err) {
+    console.error('Deploy error:', err);
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Internal server error while processing deployment',
+        error: 'Échec de l’envoi vers le stockage.',
         code: 'INTERNAL_ERROR',
       }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }
 };

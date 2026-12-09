@@ -26,23 +26,24 @@ export async function processUploadFile(file: File): Promise<ProcessedFiles> {
     };
   }
 
-  // 2. Validate format extension
+  // 2. Detect format extension
   const isHtml = fileName.endsWith('.html') || fileName.endsWith('.htm');
   const isPdf = fileName.endsWith('.pdf');
   const isZip = fileName.endsWith('.zip');
 
-  if (!isHtml && !isPdf && !isZip) {
-    return {
-      isValid: false,
-      errorCode: 'UNSUPPORTED_FORMAT',
-      errorMessage: 'Unsupported format. Please upload a .zip archive, .html file, or .pdf document.',
-      fileCount: 0,
-      files: {},
-    };
-  }
-
   const arrayBuffer = await file.arrayBuffer();
   const uint8Data = new Uint8Array(arrayBuffer);
+
+  // 3. Handle general files (images, text, archives, etc.)
+  if (!isHtml && !isPdf && !isZip) {
+    return {
+      isValid: true,
+      fileCount: 1,
+      files: {
+        [file.name]: uint8Data,
+      },
+    };
+  }
 
   // 3. Handle single HTML document
   if (isHtml) {

@@ -1,80 +1,68 @@
 import type { APIRoute } from 'astro';
+import { getCfEnv } from '../../../lib/cf-env';
+import { verifyUnlockCookie } from '../../../lib/security';
 import {
-  BACKEND_URL,
-  resolveBackendApi,
-  inferContentType,
-  fetchDeploymentMetadata,
-} from '../../../lib/deployment';
+  getShareByIdOrSlug,
+  isSandboxableType,
+  isShareExpired,
+  SANDBOX_CSP,
+} from '../../../lib/shares';
 
 export const prerender = false;
 
-function extractFilename(contentDisposition?: string | null): string | null {
-  if (!contentDisposition) return null;
-  const match = contentDisposition.match(/filename=["']?([^"';]+)["']?/i);
-  return match ? match[1].trim() : null;
-}
-
-export const GET: APIRoute = async ({ params, locals }) => {
+export const GET: APIRoute = async ({ params, request }) => {
   const id = params.id;
   if (!id) {
-    return new Response('Asset ID is required', { status: 400 });
+    return new Response('Identifiant manquant.', { status: 400 });
   }
 
   try {
-    const backendApi = await resolveBackendApi((locals as any)?.backendApi);
-
-    let upstreamRes: Response;
-    if (backendApi && typeof backendApi.fetch === 'function') {
-      upstreamRes = await backendApi.fetch(`${BACKEND_URL}/download/${id}`);
-    } else {
-      upstreamRes = await fetch(`${BACKEND_URL}/download/${id}`);
+    const env = await getCfEnv();
+    const share = await getShareByIdOrSlug(env.DB, id);
+    if (!share) {
+      return new Response('Partage introuvable.', { status: 404 });
     }
 
-    if (!upstreamRes.ok) {
-      // Check if this asset has expired according to metadata
-      if (upstreamRes.status === 404 || upstreamRes.status === 410) {
-        try {
-          const meta = await fetchDeploymentMetadata(id, backendApi);
-          if (meta?.isExpired) {
-            return new Response('Asset has expired', {
-              status: 410,
-              headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-            });
-          }
-        } catch {
-          // fallback to upstream status
-        }
+    if (isShareExpired(share)) {
+      return new Response('Ce partage a expiré.', { status: 410 });
+    }
+
+    if (share.password_hash) {
+      const unlocked = await verifyUnlockCookie(
+        request.headers.get('cookie'),
+        share.id,
+        env.SESSION_SECRET
+      );
+      if (!unlocked) {
+        return new Response('Accès verrouillé. Veuillez saisir le mot de passe.', { status: 401 });
       }
-
-      return new Response(upstreamRes.body, {
-        status: upstreamRes.status,
-        headers: {
-          'Content-Type': 'text/plain; charset=utf-8',
-        },
-      });
     }
 
-    const upstreamHeaders = upstreamRes.headers;
-    const rawDisp = upstreamHeaders.get('Content-Disposition') || '';
-    const filename = extractFilename(rawDisp);
-    const contentType = filename
-      ? inferContentType(filename)
-      : upstreamHeaders.get('Content-Type') || 'application/octet-stream';
+    const key = share.is_zip_site
+      ? `shares/${share.id}/site/index.html`
+      : `shares/${share.id}/raw/${share.filename}`;
+    const obj = await env.SHARES_BUCKET.get(key);
+    if (!obj) {
+      return new Response('Aperçu introuvable.', { status: 404 });
+    }
 
-    const responseHeaders = new Headers();
-    responseHeaders.set('Content-Disposition', 'inline');
-    responseHeaders.set('Content-Type', contentType);
-    responseHeaders.set('Cache-Control', 'public, max-age=3600');
-    responseHeaders.set('X-Content-Type-Options', 'nosniff');
+    const contentType = share.is_zip_site
+      ? 'text/html; charset=utf-8'
+      : share.content_type || 'application/octet-stream';
 
-    return new Response(upstreamRes.body, {
-      status: 200,
-      headers: responseHeaders,
-    });
-  } catch (err: any) {
-    return new Response('Preview stream error: ' + (err?.message || 'Unknown error'), {
-      status: 500,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-    });
+    const headers: Record<string, string> = {
+      'Content-Type': contentType,
+      'Content-Disposition': 'inline',
+      'X-Content-Type-Options': 'nosniff',
+    };
+
+    if (isSandboxableType(contentType)) {
+      headers['Content-Security-Policy'] = SANDBOX_CSP;
+    }
+
+    return new Response(obj.body as BodyInit, { status: 200, headers });
+  } catch (err) {
+    console.error('Preview error:', err);
+    return new Response('Erreur lors de la génération de l’aperçu.', { status: 500 });
   }
 };

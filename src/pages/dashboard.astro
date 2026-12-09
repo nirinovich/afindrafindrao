@@ -1,0 +1,174 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+export const prerender = false;
+---
+
+<BaseLayout title="Tableau de bord — Afindrafindrao" activeNav="dashboard">
+  <section class="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-14 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-ink">
+          Partages récents
+        </h1>
+        <p class="text-sm text-muted mt-1">
+          Vos liens créés depuis ce navigateur. Prolongez ou supprimez vos partages à tout moment.
+        </p>
+      </div>
+      <a
+        href="/"
+        class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity whitespace-nowrap self-start sm:self-auto"
+      >
+        Nouveau partage
+      </a>
+    </div>
+
+    <div id="deployments-list" class="space-y-3">
+      <div class="bg-surface border border-hairline rounded-xl p-8 text-center text-sm text-muted">
+        Chargement de vos partages...
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { getRecentDeployments, type DeploymentRecord } from "../lib/storage";
+
+    const STORAGE_KEY = "afindrafindrao_recent_deployments";
+    const listEl = document.getElementById("deployments-list");
+
+    function saveAll(records: DeploymentRecord[]) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function formatBytes(bytes: number): string {
+      if (bytes < 1024) return `${bytes} o`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+    }
+
+    function render() {
+      if (!listEl) return;
+      const items = getRecentDeployments();
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-surface border border-hairline rounded-xl p-8 text-center">
+            <p class="text-sm text-muted mb-4">Aucun partage récent sur cet appareil.</p>
+            <a href="/" class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold">
+              Envoyer un fichier
+            </a>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items
+        .map((item, idx) => {
+          const expLabel = item.expiresAt
+            ? `Expire le ${new Date(item.expiresAt).toLocaleDateString("fr-FR")}`
+            : "Sans expiration";
+          const badge = item.isProtected ? "Lien scellé" : "Lien public";
+          const targetId = item.id || item.slug;
+
+          return `
+            <div class="bg-surface border border-hairline rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink">${badge}</span>
+                  <span class="text-xs text-muted font-mono">${formatBytes(item.size)}</span>
+                </div>
+                <a href="${item.url}" class="font-display font-semibold text-base text-ink hover:underline block truncate">
+                  ${item.slug}
+                </a>
+                <p class="text-xs text-muted mt-0.5">${expLabel}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-action="copy"
+                  data-url="${item.url}"
+                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
+                >
+                  Copier le lien
+                </button>
+                <a
+                  href="${item.url}"
+                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
+                >
+                  Aperçu
+                </a>
+                <button
+                  type="button"
+                  data-action="extend"
+                  data-idx="${idx}"
+                  data-id="${targetId}"
+                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
+                >
+                  +24h
+                </button>
+                <button
+                  type="button"
+                  data-action="delete"
+                  data-idx="${idx}"
+                  data-id="${targetId}"
+                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-seal hover:border-seal transition-colors cursor-pointer"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    listEl?.addEventListener("click", async (e) => {
+      const btn = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === "copy") {
+        const url = btn.dataset.url || "";
+        await navigator.clipboard.writeText(url);
+        const prev = btn.textContent;
+        btn.textContent = "Copié";
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1500);
+        return;
+      }
+
+      const idx = Number(btn.dataset.idx);
+      const items = getRecentDeployments();
+      const item = items[idx];
+      if (!item) return;
+
+      const targetId = item.id || item.slug;
+      const headers: Record<string, string> = {};
+      if (item.manageToken) {
+        headers["Authorization"] = `Bearer ${item.manageToken}`;
+      }
+
+      if (action === "extend") {
+        const res = await fetch(`/api/deployments/${targetId}`, { method: "PATCH", headers });
+        if (res.ok) {
+          const data = (await res.json()) as { expiresAt?: string };
+          if (data.expiresAt) {
+            item.expiresAt = data.expiresAt;
+            saveAll(items);
+            render();
+          }
+        }
+      } else if (action === "delete") {
+        const res = await fetch(`/api/deployments/${targetId}`, { method: "DELETE", headers });
+        if (res.ok || res.status === 404) {
+          items.splice(idx, 1);
+          saveAll(items);
+          render();
+        }
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>

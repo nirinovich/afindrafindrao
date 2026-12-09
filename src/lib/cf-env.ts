@@ -1,0 +1,54 @@
+export interface ShareRecord {
+  id: string;
+  slug: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  is_zip_site: number;
+  password_hash: string | null;
+  manage_token_hash: string;
+  expires_at: string | null;
+  views: number;
+  created_at: string;
+}
+
+export interface CfEnv {
+  SHARES_BUCKET: {
+    put(key: string, value: ArrayBuffer | Uint8Array | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+    get(key: string): Promise<{ body: ReadableStream | Uint8Array; arrayBuffer(): Promise<ArrayBuffer>; httpMetadata?: { contentType?: string } } | null>;
+    delete(keys: string | string[]): Promise<void>;
+    list(options?: { prefix?: string }): Promise<{ objects: Array<{ key: string }> }>;
+  };
+  DB: {
+    prepare(query: string): {
+      bind(...values: unknown[]): {
+        first<T = unknown>(): Promise<T | null>;
+        all<T = unknown>(): Promise<{ results: T[] }>;
+        run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
+      };
+    };
+  };
+  SESSION_SECRET?: string;
+}
+
+let testEnvOverride: CfEnv | null = null;
+
+export function setTestCfEnv(env: CfEnv | null): void {
+  testEnvOverride = env;
+}
+
+export async function getCfEnv(): Promise<CfEnv> {
+  if (testEnvOverride) {
+    return testEnvOverride;
+  }
+  try {
+    const cf = await import('cloudflare:workers');
+    const env = cf.env as unknown as Partial<CfEnv> | undefined;
+    if (env?.SHARES_BUCKET && env?.DB) {
+      return env as CfEnv;
+    }
+  } catch {
+    // Not in workerd runtime
+  }
+  throw new Error('Cloudflare R2 (SHARES_BUCKET) and D1 (DB) bindings are not configured.');
+}

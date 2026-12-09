@@ -1,0 +1,89 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description?: string;
+  activeNav?: "home" | "dashboard";
+}
+
+const {
+  title,
+  description = "Partage éphémère de prototypes web, documents PDF et fichiers avec lien scellé.",
+  activeNav = "home",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="fr" class="overflow-x-clip">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="min-h-screen flex flex-col bg-paper text-ink overflow-x-clip">
+    <header class="border-b border-hairline bg-paper/95 backdrop-blur-md sticky top-0 z-30">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <a href="/" class="flex items-center gap-2.5 group">
+          <span
+            class="w-7 h-7 rounded-md bg-seal text-white flex items-center justify-center font-display font-bold text-sm tracking-tight"
+            aria-hidden="true"
+          >
+            A
+          </span>
+          <span class="font-display font-bold text-lg tracking-tight text-ink">
+            Afindrafindrao
+          </span>
+        </a>
+
+        <nav class="flex items-center gap-1.5 sm:gap-3 shrink-0" aria-label="Navigation principale">
+          <a
+            href="/"
+            class:list={[
+              "px-2.5 sm:px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+              activeNav === "home"
+                ? "bg-subtle text-ink"
+                : "text-muted hover:text-ink hover:bg-subtle/60",
+            ]}
+          >
+            Partager
+          </a>
+          <a
+            href="/dashboard"
+            class:list={[
+              "px-2.5 sm:px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+              activeNav === "dashboard"
+                ? "bg-subtle text-ink"
+                : "text-muted hover:text-ink hover:bg-subtle/60",
+            ]}
+          >
+            Tableau de bord
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="border-t border-hairline bg-paper py-8 mt-16">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-muted">
+        <p class="font-mono text-xs">
+          Afindrafindrao — Partage éphémère &amp; aperçu sécurisé
+        </p>
+        <div class="flex items-center gap-5">
+          <a href="/" class="hover:text-ink transition-colors">Nouveau partage</a>
+          <a href="/dashboard" class="hover:text-ink transition-colors">Tableau de bord</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

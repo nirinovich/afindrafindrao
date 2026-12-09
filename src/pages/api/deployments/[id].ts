@@ -1,0 +1,119 @@
+import type { APIRoute } from 'astro';
+import { getCfEnv } from '../../../lib/cf-env';
+import { hashToken } from '../../../lib/security';
+import { getShareByIdOrSlug, purgeShareAssets } from '../../../lib/shares';
+
+export const prerender = false;
+
+function extractManageToken(request: Request): string | null {
+  const auth = request.headers.get('authorization');
+  if (auth && auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  const headerToken = request.headers.get('x-manage-token');
+  return headerToken ? headerToken.trim() : null;
+}
+
+export const PATCH: APIRoute = async ({ params, request }) => {
+  const id = params.id;
+  if (!id) {
+    return new Response(JSON.stringify({ success: false, error: 'Identifiant manquant.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const token = extractManageToken(request);
+  if (!token) {
+    return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion manquant.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  try {
+    const env = await getCfEnv();
+    const share = await getShareByIdOrSlug(env.DB, id);
+    if (!share) {
+      return new Response(JSON.stringify({ success: false, error: 'Partage introuvable.' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const tokenHash = await hashToken(token);
+    if (tokenHash !== share.manage_token_hash) {
+      return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion invalide.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const baseTime = share.expires_at ? Math.max(Date.now(), Date.parse(share.expires_at)) : Date.now();
+    const nextExpiresAt = new Date(baseTime + 24 * 60 * 60 * 1000).toISOString();
+
+    await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?')
+      .bind(nextExpiresAt, share.id)
+      .run();
+
+    return new Response(JSON.stringify({ success: true, expiresAt: nextExpiresAt }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    console.error('Extend error:', err);
+    return new Response(JSON.stringify({ success: false, error: 'Erreur serveur.' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+};
+
+export const DELETE: APIRoute = async ({ params, request }) => {
+  const id = params.id;
+  if (!id) {
+    return new Response(JSON.stringify({ success: false, error: 'Identifiant manquant.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  const token = extractManageToken(request);
+  if (!token) {
+    return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion manquant.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  try {
+    const env = await getCfEnv();
+    const share = await getShareByIdOrSlug(env.DB, id);
+    if (!share) {
+      return new Response(JSON.stringify({ success: false, error: 'Partage introuvable.' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const tokenHash = await hashToken(token);
+    if (tokenHash !== share.manage_token_hash) {
+      return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion invalide.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    await purgeShareAssets(env, share.id);
+    return new Response(JSON.stringify({ success: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (err) {
+    console.error('Delete error:', err);
+    return new Response(JSON.stringify({ success: false, error: 'Erreur serveur.' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+};

@@ -7,10 +7,17 @@
     "nodejs_compat",
     "global_fetch_strictly_public"
   ],
-  "services": [
+  "r2_buckets": [
     {
-      "binding": "BACKEND_API",
-      "service": "afindrafindrao-api"
+      "binding": "SHARES_BUCKET",
+      "bucket_name": "afindrafindrao-shares"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "afindrafindrao-db",
+      "database_id": "00000000-0000-0000-0000-000000000000"
     }
   ],
   "assets": {

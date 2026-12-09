@@ -1,6 +1,8 @@
 export interface DeploymentRecord {
+  id?: string;
   slug: string;
   url: string;
+  manageToken?: string;
   createdAt: string;
   expiresAt: string | null;
   fileCount: number;

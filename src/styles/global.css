@@ -1,12 +1,56 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #F7F5F0;
+  --color-surface: #FFFFFF;
+  --color-subtle: #EFECE6;
+  --color-ink: #141413;
+  --color-muted: #5C5A55;
+  --color-seal: #D9381E;
+  --color-seal-hover: #B82B14;
+  --color-verified: #15803D;
+  --color-expiring: #B45309;
+  --color-hairline: #DCD7CE;
+
   --animate-shake: shake 0.4s ease-in-out;
 
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
     20%, 60% { transform: translateX(-6px); }
     40%, 80% { transform: translateX(6px); }
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-seal);
+    color: #FFFFFF;
+  }
+
+  input, textarea, select {
+    caret-color: var(--color-seal);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-seal);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-shake {
+      animation: none !important;
+    }
   }
 }
