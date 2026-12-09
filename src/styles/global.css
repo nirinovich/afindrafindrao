@@ -2,7 +2,7 @@
 
 @theme {
   --font-display: "Bricolage Grotesque", system-ui, sans-serif;
-  --font-sans: "Source Sans 3", system-ui, -apple-system, sans-serif;
+  --font-sans: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-paper: #F7F5F0;

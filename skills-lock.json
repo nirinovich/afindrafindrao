@@ -14,6 +14,13 @@
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "brand-identity": {
+      "commit": "4a0a8b5b7a0f64bf0fc551978a18a591670a5223",
+      "computedHash": "cc7cfba9ec4c23654417fc2faeab118fd32cd6cf10eb325753667794246e0695",
+      "skillPath": "skills/brand-identity/SKILL.md",
+      "source": "arnabbagxd/Brand-building-skills",
+      "sourceType": "github"
+    },
     "make-interfaces-feel-better": {
       "commit": "7e2fab591128e6d41fa03e04f4a4926136c0b3cf",
       "computedHash": "076aa566b86b44e1691a4167ea88a85d6853c5f2eb00c39cc719ce5fa21d0731",

@@ -1,0 +1,293 @@
+---
+interface Props {
+  user?: { id: string; email?: string } | null;
+}
+
+const { user = null } = Astro.props;
+---
+
+<section class="relative min-h-[82vh] overflow-hidden bg-paper text-ink border-b border-hairline">
+  <!-- Procedural ASCII / Dot-Matrix Canvas -->
+  <canvas
+    id="ascii-hero-canvas"
+    aria-hidden="true"
+    class="absolute inset-0 w-full h-full pointer-events-none opacity-90"
+  ></canvas>
+
+  <!-- Corner Frame Accents -->
+  <div class="absolute top-4 left-3 sm:left-6 w-6 h-6 border-t border-l border-ink/25 z-20 pointer-events-none"></div>
+  <div class="absolute top-4 right-3 sm:right-6 w-6 h-6 border-t border-r border-ink/25 z-20 pointer-events-none"></div>
+  <div class="absolute bottom-12 left-3 sm:left-6 w-6 h-6 border-b border-l border-ink/25 z-20 pointer-events-none"></div>
+  <div class="absolute bottom-12 right-3 sm:right-6 w-6 h-6 border-b border-r border-ink/25 z-20 pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24 flex items-center min-h-[82vh]">
+    <div class="w-full lg:w-7/12 lg:ml-auto">
+      <div class="relative border border-hairline bg-surface/90 backdrop-blur-sm p-6 sm:p-10 shadow-xs">
+        <!-- Dithered left accent bar -->
+        <div class="hidden sm:block absolute -left-2 top-6 bottom-6 w-1 dither-bar opacity-60"></div>
+
+        <!-- Eyebrow -->
+        <div class="flex items-center gap-2 mb-4 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
+          <span class="text-seal font-semibold">[01]</span>
+          <div class="w-6 h-px bg-hairline"></div>
+          <span>PARTAGE ÉPHÉMÈRE &amp; LIENS SCELLÉS</span>
+        </div>
+
+        <!-- Headline -->
+        <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-[1.08] mb-4">
+          Déposez. Scellez.<br />
+          <span class="text-seal">Disparaissez.</span>
+        </h1>
+
+        <!-- Description -->
+        <p class="font-sans text-sm sm:text-base text-muted leading-relaxed mb-7 max-w-xl">
+          Hébergez un site <code class="font-mono text-xs px-1.5 py-0.5 bg-subtle text-ink rounded-xs">.zip</code>, un PDF ou tout fichier jusqu'à 25 Mo sur Cloudflare R2. Protégez l'accès par mot de passe et programmez l'autodestruction.
+        </p>
+
+        <!-- Actions -->
+        <div class="flex flex-col sm:flex-row gap-3 mb-8">
+          <a
+            href="#deposer"
+            class="inline-flex items-center justify-center px-5 py-2.5 bg-seal text-white font-mono text-xs sm:text-sm font-semibold border border-seal hover:bg-seal-hover hover:border-seal-hover transition-colors"
+          >
+            DÉPOSER UN FICHIER →
+          </a>
+
+          {user ? (
+            <a
+              href="/dashboard"
+              class="inline-flex items-center justify-center px-5 py-2.5 bg-surface text-ink font-mono text-xs sm:text-sm border border-hairline hover:border-ink transition-colors"
+            >
+              MON TABLEAU DE BORD
+            </a>
+          ) : (
+            <a
+              href="/inscription"
+              class="inline-flex items-center justify-center px-5 py-2.5 bg-surface text-ink font-mono text-xs sm:text-sm border border-hairline hover:border-ink transition-colors"
+            >
+              CRÉER UN COMPTE
+            </a>
+          )}
+        </div>
+
+        <!-- Technical Specs Strip -->
+        <div class="grid grid-cols-3 gap-4 pt-5 border-t border-hairline font-mono">
+          <div>
+            <div class="text-sm sm:text-base font-bold text-ink">25 MO</div>
+            <div class="text-[10px] text-muted">LIMITE PAR DÉPÔT</div>
+          </div>
+          <div>
+            <div class="text-sm sm:text-base font-bold text-ink">AUTO-TTL</div>
+            <div class="text-[10px] text-muted">EXPIRATION PROGRAMMÉE</div>
+          </div>
+          <div>
+            <div class="text-sm sm:text-base font-bold text-ink">PIN / MDP</div>
+            <div class="text-[10px] text-muted">ACCÈS CHIFFRÉ</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<script>
+  (function () {
+    const canvas = document.getElementById("ascii-hero-canvas") as HTMLCanvasElement | null;
+    if (!canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const ramp = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+    let width = 0;
+    let height = 0;
+    let cols = 0;
+    let rows = 0;
+    const cellW = 8;
+    const cellH = 13;
+    let animId = 0;
+    let t = 0;
+    let mouseX = 0;
+    let mouseY = 0;
+
+    window.addEventListener("mousemove", (e) => {
+      mouseX = (e.clientX / window.innerWidth - 0.5) * 0.45;
+      mouseY = (e.clientY / window.innerHeight - 0.5) * 0.35;
+    });
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cols = Math.ceil(width / cellW);
+      rows = Math.ceil(height / cellH);
+    };
+
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(resize).observe(canvas);
+    }
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = '11px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+      ctx.textBaseline = "top";
+
+      const size = cols * rows;
+      const zBuf = new Float32Array(size).fill(-1e9);
+      const chBuf = new Array<string>(size).fill(" ");
+      const lumBuf = new Float32Array(size);
+      const matBuf = new Uint8Array(size); // 1 = ink, 2 = seal
+
+      const isDesktop = width >= 1024;
+      const cx = isDesktop ? cols * 0.25 : cols * 0.5;
+      const cy = isDesktop ? rows * 0.48 : rows * 0.34;
+      // Adaptive scale so 3D geometry never clips on narrow or short viewports
+      const scale = Math.min(cols * (isDesktop ? 0.115 : 0.19), rows * 0.21);
+
+      // Subtle ambient topographic ASCII background
+      for (let y = 0; y < rows; y += 2) {
+        for (let x = 0; x < cols; x += 2) {
+          const w = Math.sin(x * 0.08 + t * 0.5) * Math.cos(y * 0.1 - t * 0.4);
+          if (w > 0.35) {
+            ctx.fillStyle = "rgba(20, 20, 19, 0.11)";
+            ctx.fillText(w > 0.7 ? ":" : "·", x * cellW, y * cellH);
+          }
+        }
+      }
+
+      const rotY = t * 0.42 + mouseX;
+      const rotX = 0.45 + Math.sin(t * 0.3) * 0.18 + mouseY;
+      const rotZ = -0.52;
+
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const cosZ = Math.cos(rotZ), sinZ = Math.sin(rotZ);
+      const lx = -0.45, ly = -0.65, lz = 0.61;
+
+      const plot3D = (
+        px: number, py: number, pz: number,
+        nx: number, ny: number, nz: number,
+        matId: number,
+        camDist = 6.8,
+        multX = 8.4,
+        multY = 5.0
+      ) => {
+        const y1 = py * cosX - pz * sinX;
+        const z1 = py * sinX + pz * cosX;
+        const x2 = px * cosY + z1 * sinY;
+        const z2 = -px * sinY + z1 * cosY;
+        const x3 = x2 * cosZ - y1 * sinZ;
+        const y3 = x2 * sinZ + y1 * cosZ;
+
+        const ny1 = ny * cosX - nz * sinX;
+        const nz1 = ny * sinX + nz * cosX;
+        const nx2 = nx * cosY + nz1 * sinY;
+        const nz2 = -nx * sinY + nz1 * cosY;
+        const nx3 = nx2 * cosZ - ny1 * sinZ;
+        const ny3 = nx2 * sinZ + ny1 * cosZ;
+
+        const ooz = 1 / (camDist - z2);
+        const xp = Math.round(cx + scale * ooz * x3 * multX);
+        const yp = Math.round(cy + scale * ooz * y3 * multY);
+
+        if (xp >= 0 && xp < cols && yp >= 0 && yp < rows) {
+          const idx = xp + yp * cols;
+          if (ooz > zBuf[idx]) {
+            zBuf[idx] = ooz;
+            const diff = Math.max(0.08, nx3 * lx + ny3 * ly + nz2 * lz);
+            const spec = Math.pow(Math.max(0, nz2), 8) * 0.45;
+            const lum = Math.min(1, diff * 0.85 + spec + 0.12);
+            const rIdx = Math.min(ramp.length - 1, Math.floor(lum * (ramp.length - 1)));
+            chBuf[idx] = ramp[rIdx];
+            lumBuf[idx] = lum;
+            matBuf[idx] = matId;
+          }
+        }
+      };
+
+      const projectLink = (
+        offsetX: number,
+        offsetY: number,
+        twist: number,
+        matId: number,
+        majorR = 1.28,
+        minorR = 0.4,
+        stretch = 0.85,
+        uStep = 0.055,
+        vStep = 0.11
+      ) => {
+        for (let u = 0; u < 6.283; u += uStep) {
+          const cosU = Math.cos(u), sinU = Math.sin(u);
+          const sx = cosU * majorR + (cosU >= 0 ? stretch : -stretch) * 0.55;
+          const sy = sinU * majorR;
+          for (let v = 0; v < 6.283; v += vStep) {
+            const cosV = Math.cos(v), sinV = Math.sin(v);
+            let px = sx + minorR * cosV * cosU;
+            let py = sy + minorR * cosV * sinU;
+            let pz = minorR * sinV;
+            let nx = cosV * cosU, ny = cosV * sinU, nz = sinV;
+            if (twist !== 0) {
+              const ct = Math.cos(twist), st = Math.sin(twist);
+              const py2 = py * ct - pz * st, pz2 = py * st + pz * ct;
+              py = py2; pz = pz2;
+              const ny2 = ny * ct - nz * st, nz2 = ny * st + nz * ct;
+              ny = ny2; nz = nz2;
+            }
+            plot3D(px + offsetX, py + offsetY, pz, nx, ny, nz, matId);
+          }
+        }
+      };
+
+      // Double perpendicular interlocking 3D links
+      projectLink(-0.98, 0, 0, 1);
+      projectLink(0.98, 0, Math.PI / 2, 2);
+
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const idx = x + y * cols;
+          const ch = chBuf[idx];
+          if (ch !== " ") {
+            const lum = lumBuf[idx];
+            if (matBuf[idx] === 2) {
+              const alpha = 0.45 + lum * 0.55;
+              ctx.fillStyle = `rgba(217, 56, 30, ${alpha.toFixed(2)})`;
+            } else {
+              const alpha = 0.4 + lum * 0.55;
+              ctx.fillStyle = `rgba(20, 20, 19, ${alpha.toFixed(2)})`;
+            }
+            ctx.fillText(ch, x * cellW, y * cellH);
+          }
+        }
+      }
+
+      t += 0.025;
+      animId = window.requestAnimationFrame(draw);
+    };
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resize();
+    if (prefersReducedMotion) {
+      draw();
+      window.cancelAnimationFrame(animId);
+    } else {
+      draw();
+    }
+
+    window.addEventListener("resize", resize);
+  })();
+</script>
+
+<style>
+  .dither-bar {
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0px, transparent 1px, #141413 1px, #141413 2px),
+      repeating-linear-gradient(90deg, transparent 0px, transparent 1px, #141413 1px, #141413 2px);
+    background-size: 3px 3px;
+  }
+</style>

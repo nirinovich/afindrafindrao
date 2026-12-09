@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#F7F5F0" />
+  <g id="logo-symbol" fill="none" stroke-width="18" stroke-linecap="square" stroke-linejoin="miter">
+    <!-- Left / Upper Link (Ink) -->
+    <path
+      d="M 88 112 L 62 138 C 46 154 24 132 40 116 L 76 80 C 92 64 114 86 98 102"
+      stroke="#141413"
+    />
+    <!-- Right / Lower Link (Seal) -->
+    <path
+      d="M 112 88 L 138 62 C 154 46 176 68 160 84 L 124 120 C 108 136 86 114 102 98"
+      stroke="#D9381E"
+    />
+  </g>
+</svg>

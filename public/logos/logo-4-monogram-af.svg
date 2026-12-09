@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#F7F5F0" />
+  <g id="logo-symbol">
+    <!-- Corner Frame Brackets -->
+    <path d="M 28 60 L 28 28 L 60 28" fill="none" stroke="#141413" stroke-width="10" stroke-linecap="square" />
+    <path d="M 140 28 L 172 28 L 172 60" fill="none" stroke="#141413" stroke-width="10" stroke-linecap="square" />
+    <path d="M 28 140 L 28 172 L 60 172" fill="none" stroke="#141413" stroke-width="10" stroke-linecap="square" />
+    <path d="M 140 172 L 172 172 L 172 140" fill="none" stroke="#141413" stroke-width="10" stroke-linecap="square" />
+    <!-- Sharp Monogram A -->
+    <path
+      d="M 100 54 L 136 144 L 116 144 L 100 100 L 84 144 L 64 144 Z"
+      fill="#141413"
+    />
+    <!-- Seal Node -->
+    <rect x="92" y="120" width="16" height="16" fill="#D9381E" />
+  </g>
+</svg>

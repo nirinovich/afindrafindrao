@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#F7F5F0" />
+  <g id="logo-symbol">
+    <!-- Document / Archive Body -->
+    <polygon
+      points="42,28 124,28 158,62 158,172 42,172"
+      fill="#141413"
+    />
+    <!-- Folded Corner (Seal) -->
+    <polygon
+      points="124,28 124,62 158,62"
+      fill="#D9381E"
+    />
+    <!-- Minimalist Horizontal Seal Bar -->
+    <rect x="64" y="96" width="72" height="12" fill="#F7F5F0" />
+    <rect x="64" y="122" width="44" height="12" fill="#D9381E" />
+  </g>
+</svg>
