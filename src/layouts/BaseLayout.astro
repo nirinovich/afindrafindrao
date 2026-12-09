@@ -1,17 +1,31 @@
 ---
 import "../styles/global.css";
+import { getCfEnv } from "../lib/cf-env";
+import { getCurrentUser } from "../lib/auth";
 
 interface Props {
   title: string;
   description?: string;
-  activeNav?: "home" | "dashboard";
+  activeNav?: "home" | "dashboard" | "login" | "register";
+  user?: { id: string; email: string } | null;
 }
 
 const {
   title,
   description = "Partage éphémère de prototypes web, documents PDF et fichiers avec lien scellé.",
   activeNav = "home",
+  user: propUser,
 } = Astro.props;
+
+let user = propUser;
+if (user === undefined) {
+  try {
+    const env = await getCfEnv();
+    user = await getCurrentUser(Astro.request, env.DB);
+  } catch {
+    user = null;
+  }
+}
 ---
 
 <!doctype html>
@@ -31,34 +45,29 @@ const {
   <body class="min-h-screen flex flex-col bg-paper text-ink overflow-x-clip">
     <header class="border-b border-hairline bg-paper/95 backdrop-blur-md sticky top-0 z-30">
       <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-        <a href="/" class="flex items-center gap-2.5 group">
+        <a href="/" class="flex items-center gap-2 shrink-0">
           <span
             class="w-7 h-7 rounded-md bg-seal text-white flex items-center justify-center font-display font-bold text-sm tracking-tight"
             aria-hidden="true"
           >
             A
           </span>
-          <span class="font-display font-bold text-lg tracking-tight text-ink">
+          <span class="font-display font-bold text-base sm:text-lg tracking-tight text-ink">
             Afindrafindrao
           </span>
         </a>
 
-        <nav class="flex items-center gap-1.5 sm:gap-3 shrink-0" aria-label="Navigation principale">
+        <nav class="flex items-center gap-1 sm:gap-2.5 shrink-0" aria-label="Navigation principale">
           <a
-            href="/"
-            class:list={[
-              "px-2.5 sm:px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
-              activeNav === "home"
-                ? "bg-subtle text-ink"
-                : "text-muted hover:text-ink hover:bg-subtle/60",
-            ]}
+            href="/#tarifs"
+            class="hidden md:inline-block px-3 py-1.5 rounded-md text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 transition-colors"
           >
-            Partager
+            Tarifs
           </a>
           <a
             href="/dashboard"
             class:list={[
-              "px-2.5 sm:px-3 py-1.5 rounded-md text-sm font-medium transition-colors whitespace-nowrap",
+              "px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
               activeNav === "dashboard"
                 ? "bg-subtle text-ink"
                 : "text-muted hover:text-ink hover:bg-subtle/60",
@@ -66,6 +75,35 @@ const {
           >
             Tableau de bord
           </a>
+          {user ? (
+            <button
+              id="logout-btn"
+              type="button"
+              class="px-2.5 sm:px-3 py-1.5 rounded-md border border-hairline bg-surface text-xs sm:text-sm font-medium text-ink hover:border-ink transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Déconnexion
+            </button>
+          ) : (
+            <>
+              <a
+                href="/connexion"
+                class:list={[
+                  "px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
+                  activeNav === "login"
+                    ? "bg-subtle text-ink"
+                    : "text-muted hover:text-ink hover:bg-subtle/60",
+                ]}
+              >
+                Connexion
+              </a>
+              <a
+                href="/inscription"
+                class="hidden sm:inline-flex px-3.5 py-1.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity whitespace-nowrap"
+              >
+                Créer un compte
+              </a>
+            </>
+          )}
         </nav>
       </div>
     </header>
@@ -74,16 +112,40 @@ const {
       <slot />
     </main>
 
-    <footer class="border-t border-hairline bg-paper py-8 mt-16">
-      <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-muted">
-        <p class="font-mono text-xs">
-          Afindrafindrao — Partage éphémère &amp; aperçu sécurisé
-        </p>
-        <div class="flex items-center gap-5">
-          <a href="/" class="hover:text-ink transition-colors">Nouveau partage</a>
-          <a href="/dashboard" class="hover:text-ink transition-colors">Tableau de bord</a>
+    <footer class="border-t border-hairline bg-paper py-12 mt-16">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-4 gap-8 text-sm">
+        <div class="sm:col-span-2 space-y-2">
+          <p class="font-display font-bold text-ink">Afindrafindrao</p>
+          <p class="text-xs text-muted max-w-sm leading-relaxed">
+            Plateforme de partage éphémère pour prototypes web, documents confidentiels et fichiers temporaires sur Cloudflare R2 et D1.
+          </p>
+        </div>
+        <div class="space-y-2">
+          <p class="font-display font-semibold text-xs text-ink">Produit</p>
+          <ul class="space-y-1.5 text-xs text-muted">
+            <li><a href="/#deposer" class="hover:text-ink">Déposer un fichier</a></li>
+            <li><a href="/#fonctionnalites" class="hover:text-ink">Fonctionnalités</a></li>
+            <li><a href="/#tarifs" class="hover:text-ink">Tarifs</a></li>
+            <li><a href="/#faq" class="hover:text-ink">Questions fréquentes</a></li>
+          </ul>
+        </div>
+        <div class="space-y-2">
+          <p class="font-display font-semibold text-xs text-ink">Compte</p>
+          <ul class="space-y-1.5 text-xs text-muted">
+            <li><a href="/dashboard" class="hover:text-ink">Tableau de bord</a></li>
+            <li><a href="/connexion" class="hover:text-ink">Connexion</a></li>
+            <li><a href="/inscription" class="hover:text-ink">Créer un compte</a></li>
+          </ul>
         </div>
       </div>
     </footer>
+
+    <script>
+      const logoutBtn = document.getElementById("logout-btn");
+      logoutBtn?.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        window.location.href = "/";
+      });
+    </script>
   </body>
 </html>

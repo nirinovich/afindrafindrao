@@ -10,6 +10,21 @@ export interface ShareRecord {
   expires_at: string | null;
   views: number;
   created_at: string;
+  user_id?: string | null;
+}
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  password_hash: string;
+  created_at: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  user_id: string;
+  expires_at: string;
+  created_at: string;
 }
 
 export interface CfEnv {

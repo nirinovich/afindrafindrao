@@ -1,43 +1,72 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { getCfEnv } from "../lib/cf-env";
+import { getCurrentUser } from "../lib/auth";
 
 export const prerender = false;
+
+let user = null;
+try {
+  const env = await getCfEnv();
+  user = await getCurrentUser(Astro.request, env.DB);
+} catch {
+  user = null;
+}
 ---
 
-<BaseLayout title="Afindrafindrao — Partage éphémère & liens scellés" activeNav="home">
-  <section class="max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
+<BaseLayout title="Afindrafindrao — Partage éphémère & liens scellés" activeNav="home" user={user}>
+  <!-- Hero + Quick Uploader -->
+  <section id="deposer" class="max-w-6xl mx-auto px-4 sm:px-8 pt-10 pb-16 sm:py-16">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
       <div class="lg:col-span-6 space-y-6">
         <div class="inline-flex items-center px-3 py-1 rounded-full bg-subtle text-xs font-medium text-ink">
-          Sans compte · Jusqu'à 25 Mo
+          Partage éphémère · Cloudflare R2 &amp; D1
         </div>
 
-        <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[1.1]">
+        <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-ink leading-[1.08]">
           Partagez vos prototypes web et fichiers en un lien scellé.
         </h1>
 
         <p class="text-base sm:text-lg text-muted leading-relaxed">
-          Déposez un site <code class="font-mono text-sm bg-subtle px-1.5 py-0.5 rounded">.zip</code>, un document PDF, une image ou n'importe quel fichier. Protégez-le par mot de passe et fixez sa date d'expiration.
+          Déposez un site <code class="font-mono text-sm bg-subtle px-1.5 py-0.5 rounded">.zip</code>, un document PDF ou n'importe quel fichier jusqu'à 25 Mo. Protégez l'accès par mot de passe et programmez l'expiration automatique.
         </p>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-          <div class="bg-surface border border-hairline rounded-lg p-4">
-            <p class="font-display font-semibold text-sm text-ink">1. Déposer</p>
-            <p class="text-xs text-muted mt-1">
-              Archive .zip, PDF, HTML ou fichier classique jusqu'à 25 Mo.
-            </p>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          {user ? (
+            <a
+              href="/dashboard"
+              class="px-5 py-2.5 rounded-md bg-ink text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              Ouvrir mon tableau de bord
+            </a>
+          ) : (
+            <a
+              href="/inscription"
+              class="px-5 py-2.5 rounded-md bg-ink text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+            >
+              Créer un compte gratuit
+            </a>
+          )}
+          <a
+            href="#fonctionnalites"
+            class="px-5 py-2.5 rounded-md border border-hairline bg-surface text-sm font-medium text-ink hover:border-ink transition-colors"
+          >
+            Découvrir le fonctionnement
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 pt-4 border-t border-hairline">
+          <div>
+            <p class="font-display font-bold text-lg text-ink">25 Mo</p>
+            <p class="text-xs text-muted">Par fichier ou archive</p>
           </div>
-          <div class="bg-surface border border-hairline rounded-lg p-4">
-            <p class="font-display font-semibold text-sm text-ink">2. Sceller</p>
-            <p class="text-xs text-muted mt-1">
-              Mot de passe vérifié côté serveur et lien personnalisé.
-            </p>
+          <div>
+            <p class="font-display font-bold text-lg text-ink">PBKDF2</p>
+            <p class="text-xs text-muted">Verrou côté serveur</p>
           </div>
-          <div class="bg-surface border border-hairline rounded-lg p-4">
-            <p class="font-display font-semibold text-sm text-ink">3. Expirer</p>
-            <p class="text-xs text-muted mt-1">
-              Suppression automatique après 24h, 7 jours ou 30 jours.
-            </p>
+          <div>
+            <p class="font-display font-bold text-lg text-ink">24h – 30j</p>
+            <p class="text-xs text-muted">Expiration automatique</p>
           </div>
         </div>
       </div>
@@ -46,7 +75,9 @@ export const prerender = false;
         <div class="bg-surface border border-hairline rounded-xl p-5 sm:p-7 shadow-sm">
           <div class="flex items-center justify-between gap-2 mb-5">
             <h2 class="font-display text-lg font-bold text-ink">Nouveau partage</h2>
-            <span class="text-xs font-mono text-muted">R2 + D1</span>
+            <span class="text-xs font-mono text-muted">
+              {user ? `Connecté : ${user.email}` : "Envoi sans compte"}
+            </span>
           </div>
 
           <form id="deploy-form" class="space-y-4">
@@ -146,6 +177,138 @@ export const prerender = false;
               </a>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features / Use Cases -->
+  <section id="fonctionnalites" class="border-t border-hairline bg-surface/60 py-14 sm:py-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8">
+      <div class="max-w-2xl mb-10">
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">
+          Conçu pour livrer vite, sans friction
+        </h2>
+        <p class="text-sm sm:text-base text-muted mt-2">
+          Que vous envoyiez une maquette HTML à un client ou un contrat PDF confidentiel, chaque lien reste sous votre contrôle.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-surface border border-hairline rounded-xl p-6 space-y-2">
+          <p class="font-display font-bold text-base text-ink">Prototypes .zip en ligne</p>
+          <p class="text-sm text-muted leading-relaxed">
+            Les archives contenant un <code class="font-mono text-xs bg-subtle px-1 rounded">index.html</code> sont extraites sur R2 et servies sur une URL dédiée <code class="font-mono text-xs bg-subtle px-1 rounded">/s/slug/</code>.
+          </p>
+        </div>
+        <div class="bg-surface border border-hairline rounded-xl p-6 space-y-2">
+          <p class="font-display font-bold text-base text-ink">Aperçu direct &amp; téléchargement</p>
+          <p class="text-sm text-muted leading-relaxed">
+            Vos destinataires consultent PDF, images, HTML et fichiers texte directement dans le navigateur, ou téléchargent n'importe quel format.
+          </p>
+        </div>
+        <div class="bg-surface border border-hairline rounded-xl p-6 space-y-2">
+          <p class="font-display font-bold text-base text-ink">Liens scellés côté serveur</p>
+          <p class="text-sm text-muted leading-relaxed">
+            Mot de passe haché en PBKDF2-SHA256, cookie <code class="font-mono text-xs bg-subtle px-1 rounded">HttpOnly</code> signé et en-têtes CSP stricts sur chaque aperçu.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section id="tarifs" class="border-t border-hairline py-14 sm:py-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8">
+      <div class="max-w-2xl mb-10">
+        <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">
+          Tarifs simples et transparents
+        </h2>
+        <p class="text-sm sm:text-base text-muted mt-2">
+          Commencez gratuitement sans carte bancaire, ou créez un compte pour synchroniser vos partages entre vos appareils.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+        <div class="bg-surface border border-hairline rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+          <div class="space-y-4">
+            <div>
+              <h3 class="font-display text-lg font-bold text-ink">Gratuit</h3>
+              <p class="text-xs text-muted mt-1">Pour vos envois ponctuels et prototypes rapides</p>
+            </div>
+            <p class="font-display text-3xl font-extrabold text-ink">0 € <span class="text-sm font-normal text-muted">/ mois</span></p>
+            <ul class="space-y-2 text-sm text-muted">
+              <li>Jusqu'à 25 Mo par fichier ou archive .zip</li>
+              <li>Expiration configurable (24h, 7j, 30j ou illimitée)</li>
+              <li>Protection par mot de passe côté serveur</li>
+              <li>Historique synchronisé avec compte gratuit</li>
+            </ul>
+          </div>
+          <a
+            href={user ? "/dashboard" : "/inscription"}
+            class="inline-flex items-center justify-center px-4 py-2.5 rounded-md border border-hairline bg-paper text-sm font-semibold text-ink hover:border-ink transition-colors"
+          >
+            {user ? "Accéder au tableau de bord" : "Créer un compte gratuit"}
+          </a>
+        </div>
+
+        <div class="bg-surface border-2 border-ink rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-lg font-bold text-ink">Pro</h3>
+              <span class="px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink">Bientôt</span>
+            </div>
+            <p class="text-xs text-muted mt-1">Pour les freelances, studios et équipes produit</p>
+            <p class="font-display text-3xl font-extrabold text-ink">9 € <span class="text-sm font-normal text-muted">/ mois</span></p>
+            <ul class="space-y-2 text-sm text-muted">
+              <li>Fichiers jusqu'à 250 Mo</li>
+              <li>Domaines personnalisés sur vos liens /s/slug/</li>
+              <li>Compteur de vues et expiration après N lectures</li>
+              <li>Support prioritaire</li>
+            </ul>
+          </div>
+          <a
+            href="/inscription"
+            class="inline-flex items-center justify-center px-4 py-2.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+          >
+            Rejoindre avec un compte gratuit
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="border-t border-hairline bg-surface/60 py-14 sm:py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-8 space-y-8">
+      <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">Questions fréquentes</h2>
+
+      <div class="space-y-4">
+        <div class="bg-surface border border-hairline rounded-xl p-5">
+          <h3 class="font-display font-semibold text-sm text-ink">
+            Faut-il un compte pour envoyer un fichier ?
+          </h3>
+          <p class="text-sm text-muted mt-1.5">
+            Non. Vous pouvez déposer un fichier immédiatement depuis l'accueil. Créer un compte gratuit permet de retrouver et supprimer vos liens depuis n'importe quel appareil.
+          </p>
+        </div>
+
+        <div class="bg-surface border border-hairline rounded-xl p-5">
+          <h3 class="font-display font-semibold text-sm text-ink">
+            Comment fonctionne la protection par mot de passe ?
+          </h3>
+          <p class="text-sm text-muted mt-1.5">
+            Le mot de passe est haché avec un sel unique (PBKDF2-SHA256). Tant que le destinataire n'a pas déverrouillé le lien, ni l'aperçu ni le téléchargement ne sont accessibles.
+          </p>
+        </div>
+
+        <div class="bg-surface border border-hairline rounded-xl p-5">
+          <h3 class="font-display font-semibold text-sm text-ink">
+            Que deviennent les fichiers expirés ou supprimés ?
+          </h3>
+          <p class="text-sm text-muted mt-1.5">
+            Dès qu'un lien expire, son accès renvoie une erreur 410 et l'objet est inaccessible. Lorsque vous supprimez un partage depuis le tableau de bord, ses fichiers R2 et ses métadonnées D1 sont effacés immédiatement.
+          </p>
         </div>
       </div>
     </div>

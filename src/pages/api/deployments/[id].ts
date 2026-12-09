@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { getCfEnv } from '../../../lib/cf-env';
+import { getCfEnv, type ShareRecord } from '../../../lib/cf-env';
+import { getCurrentUser } from '../../../lib/auth';
 import { hashToken } from '../../../lib/security';
 import { getShareByIdOrSlug, purgeShareAssets } from '../../../lib/shares';
 
@@ -14,19 +15,34 @@ function extractManageToken(request: Request): string | null {
   return headerToken ? headerToken.trim() : null;
 }
 
+async function authorizeManage(
+  request: Request,
+  env: Awaited<ReturnType<typeof getCfEnv>>,
+  share: ShareRecord
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const user = await getCurrentUser(request, env.DB);
+  if (user && share.user_id && share.user_id === user.id) {
+    return { ok: true };
+  }
+
+  const token = extractManageToken(request);
+  if (!token) {
+    return { ok: false, status: 401, error: 'Autorisation requise.' };
+  }
+
+  const tokenHash = await hashToken(token);
+  if (tokenHash !== share.manage_token_hash) {
+    return { ok: false, status: 403, error: 'Jeton de gestion invalide.' };
+  }
+
+  return { ok: true };
+}
+
 export const PATCH: APIRoute = async ({ params, request }) => {
   const id = params.id;
   if (!id) {
     return new Response(JSON.stringify({ success: false, error: 'Identifiant manquant.' }), {
       status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  const token = extractManageToken(request);
-  if (!token) {
-    return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion manquant.' }), {
-      status: 401,
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -41,10 +57,10 @@ export const PATCH: APIRoute = async ({ params, request }) => {
       });
     }
 
-    const tokenHash = await hashToken(token);
-    if (tokenHash !== share.manage_token_hash) {
-      return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion invalide.' }), {
-        status: 403,
+    const auth = await authorizeManage(request, env, share);
+    if (!auth.ok) {
+      return new Response(JSON.stringify({ success: false, error: auth.error }), {
+        status: auth.status,
         headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -78,14 +94,6 @@ export const DELETE: APIRoute = async ({ params, request }) => {
     });
   }
 
-  const token = extractManageToken(request);
-  if (!token) {
-    return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion manquant.' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
   try {
     const env = await getCfEnv();
     const share = await getShareByIdOrSlug(env.DB, id);
@@ -96,10 +104,10 @@ export const DELETE: APIRoute = async ({ params, request }) => {
       });
     }
 
-    const tokenHash = await hashToken(token);
-    if (tokenHash !== share.manage_token_hash) {
-      return new Response(JSON.stringify({ success: false, error: 'Jeton de gestion invalide.' }), {
-        status: 403,
+    const auth = await authorizeManage(request, env, share);
+    if (!auth.ok) {
+      return new Response(JSON.stringify({ success: false, error: auth.error }), {
+        status: auth.status,
         headers: { 'Content-Type': 'application/json' },
       });
     }

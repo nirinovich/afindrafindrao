@@ -1,16 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
-import { setTestCfEnv, type CfEnv, type ShareRecord } from '../src/lib/cf-env';
+import { setTestCfEnv, type CfEnv, type SessionRecord, type ShareRecord, type UserRecord } from '../src/lib/cf-env';
 import { POST as deployPost } from '../src/pages/api/deploy';
 import { POST as unlockPost } from '../src/pages/api/unlock/[id]';
 import { GET as previewGet } from '../src/pages/api/preview/[id]';
 import { GET as downloadGet } from '../src/pages/download/[id]';
 import { GET as staticSiteGet } from '../src/pages/s/[slug]/[...path]';
 import { PATCH as extendPatch, DELETE as deleteShare } from '../src/pages/api/deployments/[id]';
+import { POST as registerPost } from '../src/pages/api/auth/register';
+import { POST as loginPost } from '../src/pages/api/auth/login';
+import { POST as logoutPost } from '../src/pages/api/auth/logout';
 
 function createMockCfEnv(): CfEnv {
   const bucket = new Map<string, { bytes: Uint8Array; contentType?: string }>();
   const rows = new Map<string, ShareRecord>();
+  const users = new Map<string, UserRecord>();
+  const sessions = new Map<string, SessionRecord>();
 
   return {
     SESSION_SECRET: 'test-secret',
@@ -53,6 +58,26 @@ function createMockCfEnv(): CfEnv {
           bind(...values: unknown[]) {
             return {
               async first<T = unknown>(): Promise<T | null> {
+                if (query.includes('FROM sessions s')) {
+                  const sid = values[0] as string;
+                  const sess = sessions.get(sid);
+                  if (!sess) return null;
+                  const user = users.get(sess.user_id);
+                  if (!user) return null;
+                  return {
+                    id: user.id,
+                    email: user.email,
+                    created_at: user.created_at,
+                    expires_at: sess.expires_at,
+                  } as unknown as T;
+                }
+                if (query.includes('FROM users WHERE email = ?')) {
+                  const email = values[0] as string;
+                  for (const u of users.values()) {
+                    if (u.email === email) return u as unknown as T;
+                  }
+                  return null;
+                }
                 if (query.includes('WHERE slug = ?')) {
                   const slug = values[0] as string;
                   for (const r of rows.values()) {
@@ -73,7 +98,16 @@ function createMockCfEnv(): CfEnv {
                 return { results: Array.from(rows.values()) as unknown as T[] };
               },
               async run() {
-                if (query.startsWith('INSERT INTO shares')) {
+                if (query.startsWith('INSERT INTO users')) {
+                  const [id, email, password_hash, created_at] = values as [string, string, string, string];
+                  users.set(id, { id, email, password_hash, created_at });
+                } else if (query.startsWith('INSERT INTO sessions')) {
+                  const [id, user_id, expires_at, created_at] = values as [string, string, string, string];
+                  sessions.set(id, { id, user_id, expires_at, created_at });
+                } else if (query.startsWith('DELETE FROM sessions')) {
+                  const [id] = values as [string];
+                  sessions.delete(id);
+                } else if (query.startsWith('INSERT INTO shares')) {
                   const [
                     id,
                     slug,
@@ -85,6 +119,7 @@ function createMockCfEnv(): CfEnv {
                     manage_token_hash,
                     expires_at,
                     created_at,
+                    user_id,
                   ] = values as [
                     string,
                     string,
@@ -96,6 +131,7 @@ function createMockCfEnv(): CfEnv {
                     string,
                     string | null,
                     string,
+                    string | null,
                   ];
                   rows.set(id, {
                     id,
@@ -109,6 +145,7 @@ function createMockCfEnv(): CfEnv {
                     expires_at,
                     views: 0,
                     created_at,
+                    user_id: user_id ?? null,
                   });
                 } else if (query.startsWith('UPDATE shares SET expires_at')) {
                   const [expires_at, id] = values as [string, string];
@@ -128,7 +165,7 @@ function createMockCfEnv(): CfEnv {
   };
 }
 
-describe('Native R2 + D1 Shares HTTP Seam', () => {
+describe('Native R2 + D1 Shares & Auth HTTP Seam', () => {
   beforeEach(() => {
     setTestCfEnv(createMockCfEnv());
   });
@@ -204,14 +241,12 @@ describe('Native R2 + D1 Shares HTTP Seam', () => {
     } as any);
     const deployed = (await deployRes.json()) as any;
 
-    // Locked preview -> 401
     const lockedPreview = await previewGet({
       params: { id: deployed.id },
       request: new Request(`http://localhost/api/preview/${deployed.id}`),
     } as any);
     expect(lockedPreview.status).toBe(401);
 
-    // Wrong password -> 401
     const badUnlock = await unlockPost({
       params: { id: deployed.id },
       request: new Request(`http://localhost/api/unlock/${deployed.id}`, {
@@ -222,7 +257,6 @@ describe('Native R2 + D1 Shares HTTP Seam', () => {
     } as any);
     expect(badUnlock.status).toBe(401);
 
-    // Correct password -> 200 + Set-Cookie
     const goodUnlock = await unlockPost({
       params: { id: deployed.id },
       request: new Request(`http://localhost/api/unlock/${deployed.id}`, {
@@ -235,7 +269,6 @@ describe('Native R2 + D1 Shares HTTP Seam', () => {
     const setCookie = goodUnlock.headers.get('set-cookie')!;
     expect(setCookie).toContain('HttpOnly');
 
-    // Unlocked preview -> 200 with sandbox CSP
     const unlockedPreview = await previewGet({
       params: { id: deployed.id },
       request: new Request(`http://localhost/api/preview/${deployed.id}`, {
@@ -271,5 +304,67 @@ describe('Native R2 + D1 Shares HTTP Seam', () => {
     expect(siteRes.status).toBe(200);
     expect(await siteRes.text()).toContain('Hello ZIP');
     expect(siteRes.headers.get('content-security-policy')).toContain("object-src 'none'");
+  });
+
+  it('registers, logs in, and allows authenticated owner to extend/delete without manageToken', async () => {
+    const regRes = await registerPost({
+      request: new Request('http://localhost/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'alice@example.com', password: 'password123' }),
+      }),
+    } as any);
+    expect(regRes.status).toBe(201);
+    const regCookie = regRes.headers.get('set-cookie')!.split(';')[0];
+
+    // Upload while authenticated
+    const form = new FormData();
+    form.append('file', new File(['owned'], 'owned.txt', { type: 'text/plain' }));
+    const deployRes = await deployPost({
+      request: new Request('http://localhost/api/deploy', {
+        method: 'POST',
+        headers: { cookie: regCookie },
+        body: form,
+      }),
+      url: new URL('http://localhost/api/deploy'),
+    } as any);
+    const deployed = (await deployRes.json()) as any;
+
+    // Logout, then login again
+    await logoutPost({
+      request: new Request('http://localhost/api/auth/logout', {
+        method: 'POST',
+        headers: { cookie: regCookie },
+      }),
+    } as any);
+
+    const loginRes = await loginPost({
+      request: new Request('http://localhost/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'alice@example.com', password: 'password123' }),
+      }),
+    } as any);
+    expect(loginRes.status).toBe(200);
+    const loginCookie = loginRes.headers.get('set-cookie')!.split(';')[0];
+
+    // Extend & delete using session cookie (no manageToken header)
+    const extRes = await extendPatch({
+      params: { id: deployed.id },
+      request: new Request(`http://localhost/api/deployments/${deployed.id}`, {
+        method: 'PATCH',
+        headers: { cookie: loginCookie },
+      }),
+    } as any);
+    expect(extRes.status).toBe(200);
+
+    const delRes = await deleteShare({
+      params: { id: deployed.id },
+      request: new Request(`http://localhost/api/deployments/${deployed.id}`, {
+        method: 'DELETE',
+        headers: { cookie: loginCookie },
+      }),
+    } as any);
+    expect(delRes.status).toBe(200);
   });
 });

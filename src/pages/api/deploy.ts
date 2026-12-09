@@ -3,6 +3,7 @@ import { generateRandomSlug, sanitizeSlug } from '../../lib/slug';
 import { processUploadFile } from '../../lib/archive';
 import { calculateExpirationDate, generateToken, hashPassword, hashToken } from '../../lib/security';
 import { getCfEnv } from '../../lib/cf-env';
+import { getCurrentUser } from '../../lib/auth';
 import { inferContentType } from '../../lib/shares';
 
 export const prerender = false;
@@ -66,6 +67,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     const manageToken = generateToken();
     const manageTokenHash = await hashToken(manageToken);
     const createdAt = new Date().toISOString();
+    const currentUser = await getCurrentUser(request, env.DB);
+    const userId = currentUser ? currentUser.id : null;
 
     const isZip = file.name.toLowerCase().endsWith('.zip');
     const isZipSite = isZip && !!processed.hasIndexHtml ? 1 : 0;
@@ -89,8 +92,8 @@ export const POST: APIRoute = async ({ request, url }) => {
     }
 
     await env.DB.prepare(
-      `INSERT INTO shares (id, slug, filename, content_type, size, is_zip_site, password_hash, manage_token_hash, expires_at, views, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+      `INSERT INTO shares (id, slug, filename, content_type, size, is_zip_site, password_hash, manage_token_hash, expires_at, views, created_at, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
       .bind(
         id,
@@ -102,7 +105,8 @@ export const POST: APIRoute = async ({ request, url }) => {
         passwordHash,
         manageTokenHash,
         expiresAt,
-        createdAt
+        createdAt,
+        userId
       )
       .run();
 

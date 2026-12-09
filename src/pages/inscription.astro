@@ -1,0 +1,89 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+export const prerender = false;
+---
+
+<BaseLayout title="Créer un compte — Afindrafindrao" activeNav="register">
+  <section class="max-w-md mx-auto px-4 sm:px-6 py-14 sm:py-20">
+    <div class="bg-surface border border-hairline rounded-xl p-6 sm:p-8 shadow-sm">
+      <h1 class="font-display text-2xl font-bold text-ink mb-1">Créer un compte</h1>
+      <p class="text-sm text-muted mb-6">
+        Synchronisez vos liens scellés, prolongez leur durée et supprimez-les à distance.
+      </p>
+
+      <form id="register-form" class="space-y-4">
+        <div>
+          <label for="email" class="block text-xs font-medium text-ink mb-1.5">
+            Adresse e-mail
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="vous@exemple.com"
+            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink"
+          />
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-medium text-ink mb-1.5">
+            Mot de passe (8 caractères minimum)
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="••••••••"
+            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink"
+          />
+        </div>
+
+        <p id="register-error" class="text-xs text-seal hidden"></p>
+
+        <button
+          type="submit"
+          class="w-full px-4 py-2.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+        >
+          Créer mon compte
+        </button>
+      </form>
+
+      <p class="text-xs text-muted text-center mt-6">
+        Déjà inscrit ?
+        <a href="/connexion" class="font-medium text-seal hover:underline">Se connecter</a>
+      </p>
+    </div>
+  </section>
+
+  <script>
+    const form = document.getElementById("register-form") as HTMLFormElement | null;
+    const errorEl = document.getElementById("register-error");
+
+    form?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (errorEl) errorEl.classList.add("hidden");
+      const formData = new FormData(form);
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (res.ok && data.success) {
+        window.location.href = "/dashboard";
+      } else if (errorEl) {
+        errorEl.textContent = data.error || "Impossible de créer le compte.";
+        errorEl.classList.remove("hidden");
+      }
+    });
+  </script>
+</BaseLayout>
