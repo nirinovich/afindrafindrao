@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" width="1600" height="800" role="img" aria-label="Afindrafindrao : liens scellés et éphémères">
   <rect width="1600" height="800" fill="#F7F5F0"/>
   <rect x="48" y="48" width="1504" height="704" fill="none" stroke="#DCD7CE" stroke-width="2"/>
-  <g fill="none" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter" transform="translate(1030,150) scale(2.4)">
+  <g fill="none" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter" transform="translate(1150,105) scale(2.0)">
     <path d="M 88 112 L 62 138 C 46 154 24 132 40 116 L 76 80 C 92 64 114 86 98 102" stroke="#141413"/>
     <path d="M 112 88 L 138 62 C 154 46 176 68 160 84 L 124 120 C 108 136 86 114 102 98" stroke="#D9381E"/>
   </g>
   <text x="120" y="400" font-family="'Bricolage Grotesque', 'Source Sans 3', system-ui, sans-serif" font-size="118" font-weight="800" fill="#141413" letter-spacing="-2">Afindrafindrao</text>
-  <text x="124" y="478" font-family="'Source Sans 3', system-ui, sans-serif" font-size="42" fill="#5C5A55">Partage éphémère de fichiers : liens <tspan fill="#B82B14" font-weight="700">scellés</tspan>, expiration automatique.</text>
+  <text x="124" y="478" font-family="'Source Sans 3', system-ui, sans-serif" font-size="42" fill="#5C5A55">Liens <tspan fill="#B82B14" font-weight="700">scellés</tspan>, expiration automatique.</text>
   <text x="124" y="660" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="26" fill="#5C5A55">100 % serverless · Cloudflare Workers + D1 + R2 · 0 € d'hébergement</text>
   <rect x="124" y="520" width="220" height="10" fill="#D9381E"/>
 </svg>
