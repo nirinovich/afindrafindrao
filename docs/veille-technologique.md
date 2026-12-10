@@ -11,17 +11,17 @@
 
 Envoyer un gros fichier par messagerie, ça finit toujours de la même façon : le fichier est refusé parce qu'il est trop lourd, ou il faut le découper en morceaux. Et quand il arrive quand même chez la personne, il y reste. Pas de date de fin, pas de mot de passe sérieux, rien.
 
-Nous voulions l'inverse. Déposer un fichier sans créer de compte. Recevoir un lien qui cesse de fonctionner après quelques jours. Pouvoir protéger le lien par un mot de passe, vérifié par le serveur et pas seulement affiché à l'écran. Et le tout pour zéro euro, parce que c'est un projet étudiant et que personne ne va payer un serveur pour une démo.
+Nous voulions l'inverse. Déposer un fichier sans créer de compte. Recevoir un lien qui cesse de fonctionner après quelques jours. Pouvoir protéger le lien par un mot de passe, vérifié par le serveur et pas seulement affiché à l'écran. Et que la personne qui reçoit le lien voie le fichier directement dans son navigateur, sans avoir à le télécharger d'abord. Le tout avec un budget d'hébergement de zéro euro.
 
-Il nous fallait donc une plateforme qui s'occupe des machines à notre place. C'est ce qu'on appelle le *serverless* : on écrit le programme, et le fournisseur se charge de le faire tourner, de l'allumer quand quelqu'un arrive, et de l'éteindre quand tout le monde est parti.
+Il nous fallait donc une plateforme serverless. Concrètement : pas de serveur à administrer, le programme ne tourne que lorsqu'on l'appelle, et on paie seulement ce qui est réellement exécuté.
 
 ## 2. Ce qui existe aujourd'hui
 
-Au départ, en 2014 avec AWS Lambda, ces programmes tournaient dans des boîtes isolées, une par région du monde. Ça marchait, mais la première visite après un moment de silence prenait parfois quelques secondes à démarrer.
+Le serverless commence en 2014 avec AWS Lambda. Le principe : on écrit le programme, la plateforme l'exécute à la demande et facture le temps passé. À l'époque, ces programmes tournaient dans des machines virtuelles placées dans de grands centres de données, une région à la fois. Deux limites en découlaient : la distance avec les visiteurs allongeait les réponses, et un programme qui ne tournait plus depuis un moment mettait de 100 millisecondes à plusieurs secondes à redémarrer. On appelle ça les démarrages à froid.
 
-Depuis, les fournisseurs ont rapproché le calcul des visiteurs. Chez Cloudflare, le programme s'exécute près de chez la personne qui charge la page, et il démarre tout de suite. La base de données et le stockage de fichiers sont fournis dans la même offre : une base simple pour les informations (D1), un espace pour les fichiers (R2).
+Aujourd'hui, une partie du marché est passée à ce qu'on appelle le serverless edge : Cloudflare Workers, Deno Deploy ou Fastly Compute. Le programme ne tourne plus dans un conteneur, mais dans un moteur JavaScript léger, déployé sur des centaines de points de présence dans le monde. Résultat : le code s'exécute à moins de 50 millisecondes des visiteurs, il démarre en moins de 5 millisecondes, et le stockage des fichiers est intégré à la même offre. Chez Cloudflare, la base de données et l'espace de fichiers font partie du forfait.
 
-Pour un service comme le nôtre, un détail compte plus que les autres : envoyer les fichiers aux visiteurs. C'est presque tout notre trafic sortant. Cloudflare ne facture pas cette sortie réseau. Ailleurs, elle se paie au volume au-delà de certains quotas, et c'est vite le poste le plus cher.
+Pour un service comme le nôtre, un détail compte plus que les autres : envoyer les fichiers aux visiteurs. C'est presque tout notre trafic sortant. Longtemps, cette sortie réseau, l'egress, s'est payée au gigaoctet chez les grands fournisseurs. Cloudflare l'a supprimée de sa facturation. Ailleurs, elle reste facturée au-delà de certains quotas, et c'est vite le poste le plus cher.
 
 ## 3. Les trois plateformes comparées
 
@@ -30,9 +30,9 @@ Nous avons regardé les trois grandes offres qui peuvent faire tourner Afindrafi
 | Critère | Cloudflare | AWS | Azure |
 |---|---|---|---|
 | Où tourne le programme | Près des visiteurs, démarrage immédiat | Dans la région choisie, premier appel parfois lent | Dans la région choisie, premier appel parfois lent |
-| Calcul gratuit | 100 000 visites par jour [1] | 1 million d'appels par mois [4] | Un quota mensuel est inclus [6] |
-| Stockage gratuit | Fichiers : 10 Go par mois. Base de données : 5 Go [2][3] | Fichiers : 5 Go, pour les nouveaux comptes seulement [5] | Fichiers : quelques Go, pour les nouveaux comptes seulement [6] |
-| Envoyer les fichiers aux visiteurs | Gratuit, toujours [1][3] | Payant au-delà d'un quota [5] | Payant au volume [6] |
+| Calcul gratuit | 100 000 visites par jour | 1 million d'appels par mois | Un quota mensuel est inclus |
+| Stockage gratuit | Fichiers : 10 Go par mois. Base de données : 5 Go | Fichiers : 5 Go, pour les nouveaux comptes seulement | Fichiers : quelques Go, pour les nouveaux comptes seulement |
+| Envoyer les fichiers aux visiteurs | Gratuit, toujours | Payant au-delà d'un quota | Payant au volume |
 | Temps de calcul par visite | 10 millisecondes en gratuit, c'est court | De l'ordre de la seconde | De l'ordre de la seconde |
 | Mettre en ligne | Une commande, retour en arrière facile | Plusieurs outils à configurer | Outils Microsoft |
 | Langages possibles | JavaScript et TypeScript | Presque tous les langages | Surtout les outils Microsoft |
@@ -40,7 +40,7 @@ Nous avons regardé les trois grandes offres qui peuvent faire tourner Afindrafi
 
 ## 4. Pourquoi on a pris Cloudflare
 
-**Parce que le gratuit dure.** Chez Cloudflare, les quotas gratuits ne sont pas un cadeau de lancement valable douze mois : 100 000 visites par jour, 10 Go pour les fichiers et 5 Go pour la base de données, chaque mois [1][2][3]. On peut présenter la démo en fin d'année sans découvrir que l'offre d'essai a expiré entre-temps.
+**Parce que le gratuit dure, avec de la place pour grandir.** Chez Cloudflare, les quotas gratuits ne sont pas un cadeau de lancement valable douze mois : 100 000 visites par jour, 10 Go pour les fichiers et 5 Go pour la base de données, chaque mois. C'est un volume confortable pour démarrer, et si le trafic grandit, la suite est simple : 5 dollars par mois, puis 0,30 dollar par million de requêtes supplémentaires.
 
 **Parce qu'envoyer les fichiers ne coûte rien.** Tout ce que notre service envoie vers l'extérieur, ce sont des fichiers téléchargés par des gens. Ailleurs, chaque gros fichier servi finirait par coûter quelque chose. Ici, non.
 
@@ -48,7 +48,7 @@ Nous avons regardé les trois grandes offres qui peuvent faire tourner Afindrafi
 
 ## 5. Ce que ça nous apporte
 
-Concrètement, l'hébergement nous coûte zéro euro tant que le trafic reste sous les quotas gratuits. Si le service grandit, le palier payant est simple : 5 dollars par mois, puis un petit prix par million de requêtes supplémentaires [1]. Les journées de présentation, avec vingt personnes qui déposent un fichier en même temps, ne changent rien pour nous : la plateforme encaisse sans qu'on ait dimensionné quoi que ce soit.
+Concrètement, l'hébergement nous coûte zéro euro tant que le trafic reste sous les quotas gratuits. Et la plateforme suit le trafic toute seule : dix visiteurs ou mille, il n'y a rien à dimensionner de notre côté.
 
 Il y a aussi l'usage, côté destinataire. La personne qui reçoit le lien voit le fichier directement dans son navigateur, qu'il s'agisse d'un PDF, d'une image, d'un texte ou d'un petit site. Pas besoin de le télécharger d'abord, ni d'avoir le bon logiciel sous la main pour l'ouvrir.
 
@@ -56,13 +56,13 @@ Côté sécurité, on part sur des bases saines. Les mots de passe sont hachés,
 
 ## 6. Les limites, telles qu'on les a vécues
 
-La limite qui nous a le plus contraints, c'est le temps de calcul gratuit : dix millisecondes par visite [1]. Décompresser une archive prend plus que ça si on n'y prend pas garde, alors on a borné les dépôts dès le départ (1000 fichiers au plus dans un zip, 100 Mo une fois décompressé) et on a plafonné les envois à 25 Mo.
+La première limite qu'on a rencontrée, c'est le temps de calcul gratuit : dix millisecondes par visite, pas de quoi décompresser une grosse archive sans précaution. On a donc borné les dépôts dès le départ : au plus 1000 fichiers par archive, 100 Mo une fois décompressée, et 25 Mo par envoi.
 
 La base de données gratuite compte ses lectures en lignes consultées. Une recherche mal préparée coûte donc cher en quota, et on a indexé les colonnes qu'on interroge sans arrêt, le nom du lien et sa date d'expiration.
 
 Il y a aussi la dépendance au fournisseur. La base D1 appartient à Cloudflare : changer de plateforme demanderait de la réécrire. Les fichiers, eux, suivent un format standard, donc ils voyageraient sans mal.
 
-Dernier point, assumé au départ : nous n'avions pas de tâche automatique qui efface les liens expirés, seulement un nettoyage au moment où quelqu'un ouvrait le lien. Nous avons ajouté un déclencheur horaire propre à Cloudflare : chaque heure, les partages dont la date est dépassée sont supprimés, fichiers compris. Le nettoyage à l'accès reste en secours, au cas où. C'est simple, et pour notre usage ça suffit.
+Dernier point, réglé en cours de projet : les liens expirés sont supprimés automatiquement. Un déclencheur horaire, propre à Cloudflare, efface chaque heure les partages dont la date est dépassée, fichiers compris. Si quelqu'un ouvre un lien périmé entre deux passages, le service répond qu'il a expiré et efface aussi les données sur le moment.
 
 ## Sources
 
