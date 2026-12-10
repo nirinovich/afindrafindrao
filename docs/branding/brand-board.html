@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Afindrafindrao — Planche de marque</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#F7F5F0; --surface:#FFFFFF; --subtle:#EFECE6; --ink:#141413; --muted:#5C5A55;
+    --seal:#D9381E; --seal-hover:#B82B14; --verified:#15803D; --expiring:#B45309; --hairline:#DCD7CE;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:"Source Sans 3", system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-family:"Bricolage Grotesque", sans-serif; font-weight:800; font-size:44px; margin:0 0 8px; }
+  h2 { font-family:"Bricolage Grotesque", sans-serif; font-weight:700; font-size:22px; margin:48px 0 16px; padding-top:24px; border-top:1px solid var(--hairline); }
+  p.lede { color:var(--muted); font-size:17px; margin:0 0 8px; }
+  .card { background:var(--surface); border:1px solid var(--hairline); border-radius:12px; padding:24px; }
+  .grid { display:grid; gap:16px; }
+  .logos { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .logo-cell { text-align:center; }
+  .logo-cell img { width:120px; height:120px; }
+  .logo-cell p { margin:10px 0 0; font-size:13px; color:var(--muted); }
+  .logo-cell .main { outline:2px solid var(--seal); outline-offset:4px; }
+  .swatches { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .swatch { border:1px solid var(--hairline); border-radius:12px; overflow:hidden; background:var(--surface); }
+  .swatch .chip { height:72px; }
+  .swatch .meta { padding:10px 12px; font-size:13px; }
+  .swatch .meta strong { display:block; font-size:14px; }
+  .mono { font-family:"JetBrains Mono", monospace; }
+  .type-display { font-family:"Bricolage Grotesque", sans-serif; font-weight:800; font-size:40px; line-height:1.1; }
+  .type-body { font-size:17px; line-height:1.5; max-width:60ch; }
+  .btn { display:inline-flex; min-height:44px; align-items:center; padding:10px 20px; font-size:14px; font-weight:600; border-radius:6px; border:1px solid var(--seal-hover); background:var(--seal-hover); color:#fff; cursor:pointer; }
+  .btn:hover { background:var(--seal); border-color:var(--seal); }
+  .btn-outline { background:var(--surface); color:var(--ink); border-color:var(--hairline); }
+  .btn-outline:hover { border-color:var(--ink); background:var(--surface); }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .dont { color:var(--muted); }
+  .dont li { margin-bottom:6px; }
+  .dont strong { color:var(--seal-hover); }
+  .banner { width:100%; height:auto; border:1px solid var(--hairline); }
+  input.demo { min-height:44px; padding:8px 12px; border:1px solid var(--hairline); background:var(--paper); font-family:"JetBrains Mono", monospace; font-size:14px; min-width:260px; }
+  input.demo:focus { outline:2px solid var(--seal); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Afindrafindrao</h1>
+  <p class="lede">Planche de marque — liens scellés et éphémères. Papier d'archive, encre noire, cire vermillon.</p>
+
+  <h2>Logos</h2>
+  <div class="grid logos">
+    <div class="card logo-cell"><img class="main" src="../../public/logos/logo-1-sealed-link.svg" alt="Logo principal : maillons entrelacés encre et vermillon"><p><strong>Principal</strong><br>logo-1-sealed-link.svg</p></div>
+    <div class="card logo-cell"><img src="../../public/logos/logo-2-wax-seal-a.svg" alt="Cachet de cire"><p>Cachet de cire<br>logo-2-wax-seal-a.svg</p></div>
+    <div class="card logo-cell"><img src="../../public/logos/logo-3-ephemeral-fold.svg" alt="Pli éphémère"><p>Pli éphémère<br>logo-3-ephemeral-fold.svg</p></div>
+    <div class="card logo-cell"><img src="../../public/logos/logo-4-monogram-af.svg" alt="Monogramme AF"><p>Monogramme<br>logo-4-monogram-af.svg</p></div>
+  </div>
+
+  <h2>Couleurs</h2>
+  <div class="grid swatches">
+    <div class="swatch"><div class="chip" style="background:#F7F5F0"></div><div class="meta"><strong>Paper</strong>--color-paper<br><span class="mono">#F7F5F0</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#FFFFFF"></div><div class="meta"><strong>Surface</strong>--color-surface<br><span class="mono">#FFFFFF</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#EFECE6"></div><div class="meta"><strong>Subtle</strong>--color-subtle<br><span class="mono">#EFECE6</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#141413"></div><div class="meta"><strong>Ink</strong>--color-ink<br><span class="mono">#141413</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#5C5A55"></div><div class="meta"><strong>Muted</strong>--color-muted<br><span class="mono">#5C5A55</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#D9381E"></div><div class="meta"><strong>Seal</strong>--color-seal<br><span class="mono">#D9381E</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#B82B14"></div><div class="meta"><strong>Seal hover</strong>--color-seal-hover<br><span class="mono">#B82B14</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#15803D"></div><div class="meta"><strong>Verified</strong>--color-verified<br><span class="mono">#15803D</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#B45309"></div><div class="meta"><strong>Expiring</strong>--color-expiring<br><span class="mono">#B45309</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#DCD7CE"></div><div class="meta"><strong>Hairline</strong>--color-hairline<br><span class="mono">#DCD7CE</span></div></div>
+  </div>
+
+  <h2>Typographies</h2>
+  <div class="card" style="display:grid; gap:20px;">
+    <div><p class="type-display">Partagez vos fichiers en un lien scellé.</p><p class="dont">Bricolage Grotesque 800 — titres uniquement</p></div>
+    <div><p class="type-body">Le corps de texte en Source Sans 3 : lisible, neutre, pensé pour les formulaires et les listes de partages. Les libellés restent en casse phrase, jamais en capitales suivies.</p><p class="dont">Source Sans 3 — texte, boutons, navigation</p></div>
+    <div><p class="mono" style="font-size:15px;">/s/mon-prototype · 415,0 Ko · expire dans 6 j</p><p class="dont">JetBrains Mono — données, slugs, code uniquement</p></div>
+  </div>
+
+  <h2>Composants</h2>
+  <div class="card" style="display:grid; gap:16px;">
+    <div class="row">
+      <button class="btn" type="button">Lancer &amp; créer le lien</button>
+      <button class="btn btn-outline" type="button">Tout retirer</button>
+      <span class="mono" style="font-size:12px; background:#EFECE6; border:1px solid #DCD7CE; padding:2px 8px;">8p6ifc</span>
+    </div>
+    <div><input class="demo" type="text" placeholder="mon-prototype" aria-label="Exemple de champ slug"></div>
+    <p class="dont">Focus visible : anneau vermillon 2 px décalé. Cibles tactiles ≥ 44 px. Erreurs annoncées en <span style="color:#B82B14; font-weight:600;">rouge hover</span> avec <span class="mono">role="alert"</span>.</p>
+  </div>
+
+  <h2>Bannière du dépôt</h2>
+  <img class="banner" src="banner.svg" alt="Bannière Afindrafindrao 1600x800">
+
+  <h2>À ne pas faire</h2>
+  <div class="card"><ul class="dont" style="margin:0; padding-left:20px;">
+    <li><strong>Ne pas</strong> étirer, pivoter ou recolorer le logo hors palette.</li>
+    <li><strong>Ne pas</strong> écrire les libellés en capitales suivies ou en police mono.</li>
+    <li><strong>Ne pas</strong> poser le vermillon en grandes surfaces, ni en petit texte (utiliser seal-hover).</li>
+    <li><strong>Ne pas</strong> ajouter d'ombres portées fantômes ni de dégradés.</li>
+    <li><strong>Ne pas</strong> utiliser d'emoji comme icône.</li>
+  </ul></div>
+
+  <p class="dont" style="margin-top:40px;">Document compagnon : charte-graphique.md · Université / école — démonstration académique.</p>
+</main>
+</body>
+</html>

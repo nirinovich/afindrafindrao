@@ -1,0 +1,355 @@
+openapi: 3.1.0
+info:
+  title: Afindrafindrao API
+  version: 1.0.0
+  description: >
+    API du service de partage éphémère Afindrafindrao (Astro SSR sur
+    Cloudflare Workers, D1 + R2). Dépôt d'un fichier ou d'un site .zip,
+    lien protégé par mot de passe optionnel, expiration automatique.
+    Les comptes Pro (plan = pro) débloquent les expirations 30 jours et
+    sans expiration ; les autres sont plafonnés à 7 jours.
+  contact:
+    name: Équipe Afindrafindrao
+servers:
+  - url: https://afindrafindrao.nikita-andrianaritsalama.workers.dev
+    description: Production
+  - url: http://localhost:4321
+    description: Développement local (npm run dev)
+tags:
+  - name: Partages
+  - name: Authentification
+  - name: Gestion
+  - name: Bundles
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: af_session
+      description: Cookie de session HttpOnly + Secure (14 jours), posé par login/register.
+    manageToken:
+      type: http
+      scheme: bearer
+      description: Jeton de gestion retourné une seule fois par POST /api/deploy.
+    unlockCookie:
+      type: apiKey
+      in: cookie
+      name: af_unlock_{shareId}
+      description: Cookie HMAC posé par POST /api/unlock/{id} (24 h).
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error: { type: string, example: "Mot de passe incorrect." }
+        code: { type: string, example: RATE_LIMITED }
+    DeployResponse:
+      type: object
+      properties:
+        success: { type: boolean, example: true }
+        id: { type: string, example: e3b77307ecc4, description: Identifiant du partage (12 hex). }
+        slug: { type: string, example: my-site }
+        url: { type: string, format: uri }
+        manageToken: { type: string, description: À conserver pour prolonger/supprimer sans compte. }
+        fileCount: { type: integer, example: 1 }
+        size: { type: integer, format: int64, example: 12345 }
+        isPdf: { type: boolean }
+        isZipSite: { type: boolean }
+        expiresAt: { type: [string, "null"], format: date-time }
+        isProtected: { type: boolean }
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    Share:
+      type: object
+      properties:
+        id: { type: string }
+        slug: { type: string }
+        filename: { type: string }
+        content_type: { type: string, example: application/pdf }
+        size: { type: integer, format: int64 }
+        is_zip_site: { type: integer, enum: [0, 1] }
+        expires_at: { type: [string, "null"], format: date-time }
+        views: { type: integer }
+        created_at: { type: string, format: date-time }
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    RateLimited:
+      description: Trop de tentatives (fenêtre de 15 min ou 1 h selon l'endpoint)
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    Unauthorized:
+      description: Non authentifié ou mot de passe incorrect
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    Gone:
+      description: Partage expiré (et purgé à l'accès)
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+paths:
+  /api/deploy:
+    post:
+      tags: [Partages]
+      summary: Déposer un fichier ou un site .zip (25 Mo max)
+      description: >
+        Anonyme ou authentifié (le lien est alors rattaché au compte).
+        Le type de contenu est déduit de l'extension, jamais du type client.
+        Les archives .zip doivent contenir un index.html à la racine
+        (après retrait d'un éventuel dossier parent unique) ; les entrées
+        sont plafonnées (1000 fichiers, 100 Mo décompressés) et les chemins
+        avec traversal sont rejetés. Rate limiting : 30 dépôts/h/IP.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                slug: { type: string, maxLength: 64, description: Slug personnalisé (409 si pris). }
+                password: { type: string, maxLength: 128 }
+                expiresIn: { type: string, enum: [24h, 7d, 30d, never], default: 7d }
+      responses:
+        '200':
+          description: Partage créé
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/DeployResponse' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: Expiration 30d/never réservée aux comptes Pro
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Error' } }
+        '409':
+          description: Slug déjà utilisé
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Error' } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/unlock/{id}:
+    post:
+      tags: [Partages]
+      summary: Déverrouiller un partage protégé par mot de passe
+      description: "Pose le cookie af_unlock_{id} (HMAC, 24 h). Rate limiting : 10 tentatives/15 min."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '200':
+          description: Déverrouillé (cookie Set-Cookie)
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '410': { $ref: '#/components/responses/Gone' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/preview/{id}:
+    get:
+      tags: [Partages]
+      summary: Aperçu inline d'un fichier (ou page d'accueil d'un site .zip)
+      description: >
+        Sert le contenu en inline. Pour les types HTML/SVG, une CSP
+        `sandbox allow-scripts` (sans allow-same-origin) place le document
+        uploadé dans une origine opaque. Nécessite le cookie de déverrouillage
+        si le partage est protégé.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      security:
+        - unlockCookie: []
+      responses:
+        '200':
+          description: Contenu du fichier
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '401': { description: Accès verrouillé }
+        '404': { description: Partage introuvable }
+        '410': { description: Partage expiré }
+  /download/{id}:
+    get:
+      tags: [Partages]
+      summary: Téléchargement du fichier original (Content-Disposition attachment)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      security:
+        - unlockCookie: []
+      responses:
+        '200':
+          description: Fichier
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '401': { description: Accès verrouillé }
+        '404': { description: Partage introuvable }
+        '410': { description: Partage expiré }
+  /s/{slug}/{path}:
+    get:
+      tags: [Partages]
+      summary: Servir un site statique déposé en .zip
+      description: Le chemin est normalisé (toute tentative de traversal renvoie 404) ; un chemin vide ou terminé par / sert index.html.
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+        - { name: path, in: path, required: false, schema: { type: string } }
+      security:
+        - unlockCookie: []
+      responses:
+        '200':
+          description: Ressource du site
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '302': { description: "Redirection vers /d/{id} si le site est protégé et non déverrouillé" }
+        '404': { description: Site ou ressource introuvable }
+        '410': { description: Partage expiré }
+  /api/deployments/{id}:
+    patch:
+      tags: [Gestion]
+      summary: Prolonger un partage de 24 h
+      description: Autorisé au propriétaire connecté (cookie de session) ou avec le jeton de gestion (Bearer ou en-tête x-manage-token).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      security:
+        - sessionCookie: []
+        - manageToken: []
+      responses:
+        '200':
+          description: Nouvelle date d'expiration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Jeton de gestion invalide, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Partage introuvable }
+    delete:
+      tags: [Gestion]
+      summary: Supprimer définitivement un partage (D1 + objets R2, toutes pages de listing)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      security:
+        - sessionCookie: []
+        - manageToken: []
+      responses:
+        '200':
+          description: Supprimé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Jeton de gestion invalide }
+        '404': { description: Partage introuvable }
+  /api/auth/register:
+    post:
+      tags: [Authentification]
+      summary: Créer un compte (plan free par défaut)
+      description: "Mot de passe haché PBKDF2-SHA256 (100 000 itérations, format stockant le nombre d'itérations). Rate limiting : 10/15 min."
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Credentials' } }
+      responses:
+        '201':
+          description: Compte créé, cookie de session posé
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  user: { type: object, properties: { id: { type: string }, email: { type: string } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: E-mail déjà utilisé, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/login:
+    post:
+      tags: [Authentification]
+      summary: Se connecter
+      description: "Vérification à temps constant (hash fictif si compte inexistant) pour ne pas révéler les e-mails enregistrés. Rate limiting : 10/15 min."
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Credentials' } }
+      responses:
+        '200':
+          description: Session créée (cookie)
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  user: { type: object, properties: { id: { type: string }, email: { type: string } } }
+        '401': { description: Identifiants incorrects, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/auth/logout:
+    post:
+      tags: [Authentification]
+      summary: Se déconnecter (supprime la session et efface le cookie)
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Déconnecté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+  /api/bundle-file:
+    get:
+      tags: [Bundles]
+      summary: Proxy same-origin des fichiers d'un bundle (aperçu inline)
+      description: >
+        Ré-sert un fichier du service bundle externe avec le type de contenu
+        déduit de l'extension (l'API externe sert tout en text/plain).
+        Seules les URLs https de l'hôte du service bundle sous /bundle/
+        sont acceptées (protection SSRF).
+      parameters:
+        - name: u
+          in: query
+          required: true
+          schema: { type: string, format: uri }
+          description: URL du fichier bundle à servir.
+      responses:
+        '200':
+          description: Contenu du fichier
+          content:
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '400': { description: URL manquante ou non autorisée }
+        '502': { description: Échec de récupération côté amont }
+  /bundle/{id}:
+    get:
+      tags: [Bundles]
+      summary: Page d'un bundle multi-fichiers (service externe)
+      description: >
+        Page Astro qui lit les métadonnées depuis le worker bundle externe
+        (GET {API_BASE}/bundle/{id}), puis sert aperçus texte/image (via
+        /api/bundle-file), copie de texte et téléchargement zip assemblé
+        côté client.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Page HTML du bundle }
+        '404': { description: Bundle introuvable ou expiré (rendu dans la page) }

@@ -1,0 +1,18 @@
+# Démonstration locale : lance le site avec D1/R2 simulés (état éphémère).
+# Prérequis : copier .dev.vars.example en .dev.vars avec un SESSION_SECRET,
+# et définir SESSION_SECRET dans l'environnement pour le conteneur
+# (ex. : $env:SESSION_SECRET = "..." sous PowerShell, ou export sous bash).
+services:
+  app:
+    build: .
+    ports:
+      - "4321:4321"
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?Définissez SESSION_SECRET (voir .dev.vars.example)}
+    volumes:
+      # État local Wrangler (D1/R2 simulés) conservé entre les redémarrages.
+      - wrangler-state:/app/.wrangler
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "4321"]
+
+volumes:
+  wrangler-state:
