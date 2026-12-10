@@ -50,6 +50,8 @@ Nous avons regardé les trois grandes offres qui peuvent faire tourner Afindrafi
 
 Concrètement, l'hébergement nous coûte zéro euro tant que le trafic reste sous les quotas gratuits. Si le service grandit, le palier payant est simple : 5 dollars par mois, puis un petit prix par million de requêtes supplémentaires [1]. Les journées de présentation, avec vingt personnes qui déposent un fichier en même temps, ne changent rien pour nous : la plateforme encaisse sans qu'on ait dimensionné quoi que ce soit.
 
+Il y a aussi l'usage, côté destinataire. La personne qui reçoit le lien voit le fichier directement dans son navigateur, qu'il s'agisse d'un PDF, d'une image, d'un texte ou d'un petit site. Pas besoin de le télécharger d'abord, ni d'avoir le bon logiciel sous la main pour l'ouvrir.
+
 Côté sécurité, on part sur des bases saines. Les mots de passe sont hachés, c'est-à-dire transformés en une empreinte impossible à relire, et vérifiés sans comparer les chaînes de caractères directement. Les pages de connexion et de déverrouillage limitent le nombre d'essais. Et un site déposé par un utilisateur tourne dans son coin, sans accès à nos cookies ni à nos données : on ne laisse pas le contenu des visiteurs toucher au reste du service.
 
 ## 6. Les limites, telles qu'on les a vécues

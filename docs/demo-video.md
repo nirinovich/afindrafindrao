@@ -18,7 +18,7 @@ Les passages entre guillemets sont le texte à dire. Le reste décrit l'écran e
 
 Action : glisser le fichier texte dans la zone de dépôt, saisir un slug, laisser l'expiration sur « 7 j », ajouter un mot de passe, cliquer sur **Lancer & créer le lien**, puis copier le lien et l'ouvrir.
 
-> « Premier cas : je n'ai pas de compte. Je dépose le fichier, je choisis un nom de lien et une durée. Les expirations 30 jours et sans limite sont réservées aux comptes Pro, donc ici je reste sur 7 jours. J'ajoute un mot de passe, et je lance. Le lien arrive tout de suite. Quand je l'ouvre, le contenu est verrouillé : l'aperçu et le téléchargement restent bloqués tant que le mot de passe n'a pas été saisi. Le mot de passe est haché et vérifié côté serveur, ce n'est pas un simple cachet en JavaScript. »
+> « Premier cas : je n'ai pas de compte. Je dépose le fichier, je choisis un nom de lien et une durée. Les expirations 30 jours et sans limite sont réservées aux comptes Pro, donc ici je reste sur 7 jours. J'ajoute un mot de passe, et je lance. Le lien arrive tout de suite. Quand je l'ouvre, le contenu est verrouillé : l'aperçu et le téléchargement restent bloqués tant que le mot de passe n'a pas été saisi. Le mot de passe est haché et vérifié côté serveur, ce n'est pas un simple cachet en JavaScript. Et une fois déverrouillé, elle consulte le fichier directement dans le navigateur, sans avoir à le télécharger. »
 
 ## 1:20 à 2:00 · Un site complet dans un zip
 

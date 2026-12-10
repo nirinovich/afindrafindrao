@@ -8,7 +8,7 @@ tags: serverless, cloudflare, astro, tutorial
 
 # Servir des fichiers pour 0 € : ce qu'on a appris en déployant Afindrafindrao sur Cloudflare
 
-On voulait un service simple : déposer un fichier, obtenir un lien, le lien expire au bout de quelques jours, et si on a mis un mot de passe, personne ne peut ouvrir le fichier sans lui. Pas de budget serveur, pas de carte bancaire à donner. On a construit Afindrafindrao sur Cloudflare Workers, avec D1 pour les métadonnées et R2 pour les fichiers. Tout tient dans le plan gratuit. Cet article raconte comment, et surtout les trois erreurs qu'on a failli livrer en production. Elles auraient été embêtantes.
+On voulait un service simple : déposer un fichier, obtenir un lien, le lien expire au bout de quelques jours, et si on a mis un mot de passe, personne ne peut ouvrir le fichier sans lui. Et pour la personne qui reçoit le lien, pas besoin de télécharger le fichier pour le regarder : il s'affiche directement dans le navigateur. Pas de budget serveur, pas de carte bancaire à donner. On a construit Afindrafindrao sur Cloudflare Workers, avec D1 pour les métadonnées et R2 pour les fichiers. Tout tient dans le plan gratuit. Cet article raconte comment, et surtout les trois erreurs qu'on a failli livrer en production. Elles auraient été embêtantes.
 
 ## Le principe tient en trois services
 

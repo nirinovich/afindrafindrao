@@ -20,7 +20,7 @@ Code source (dépôt public) : https://github.com/nirinovich/afindrafindrao
 ## Fonctionnalités
 
 - Dépôt d'un fichier unique (25 Mo maximum) ou d'un site `.zip` servi sur `/s/<slug>/`
-- Aperçu dans le navigateur : PDF, images (visionneuse avec zoom et déplacement), HTML, texte. Le contenu déposé est servi en sandbox CSP, sans accès à l'origine du site
+- Aperçu dans le navigateur : PDF, images (visionneuse avec zoom et déplacement), HTML, texte. La personne qui reçoit le lien voit le fichier directement, sans le télécharger au préalable ni installer de logiciel. Le contenu déposé est servi en sandbox CSP, sans accès à l'origine du site
 - Lien protégé par mot de passe, vérifié côté serveur, avec cookie de déverrouillage signé
 - Expiration automatique : 24 h et 7 j en gratuit, 30 j et sans expiration en Pro
 - Comptes : inscription, connexion, tableau de bord (copier le lien, prolonger de 24 h, supprimer)
