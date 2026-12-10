@@ -233,6 +233,51 @@ describe('Audit regressions', () => {
     void hashPassword;
   });
 
+  it('rejects never-expiry for anonymous users (Pro-only)', async () => {
+    const { status, body } = await deployFile(new File(['x'], 'x.txt', { type: 'text/plain' }), {
+      expiresIn: 'never',
+    });
+    expect(status).toBe(403);
+    expect(body.code).toBe('PRO_REQUIRED');
+  });
+
+  it('rejects 30-day expiry for free accounts, allows it for pro', async () => {
+    const reg = await registerPost({
+      request: new Request('http://localhost/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'free@example.com', password: 'password123' }),
+      }),
+    } as any);
+    expect(reg.status).toBe(201);
+    const cookie = reg.headers.get('set-cookie')!.split(';')[0];
+    const regBody = (await reg.json()) as any;
+
+    const deployWith = async (expiresIn: string) => {
+      const form = new FormData();
+      form.append('file', new File(['x'], 'x.txt', { type: 'text/plain' }));
+      form.append('expiresIn', expiresIn);
+      const res = await deployPost({
+        request: new Request('http://localhost/api/deploy', {
+          method: 'POST',
+          headers: { cookie },
+          body: form,
+        }),
+        url: new URL('http://localhost/api/deploy'),
+      } as any);
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    };
+
+    const freeBlocked = await deployWith('30d');
+    expect(freeBlocked.status).toBe(403);
+    expect(freeBlocked.body.code).toBe('PRO_REQUIRED');
+
+    handle.users.get(regBody.user.id)!.plan = 'pro';
+    const proNever = await deployWith('never');
+    expect(proNever.status).toBe(200);
+    expect(proNever.body.expiresAt).toBeNull();
+  });
+
   it('resolves id matches before slug matches', async () => {
     const { body } = await deployFile(new File(['a'], 'a.txt', { type: 'text/plain' }), {
       slug: 'owner-site',

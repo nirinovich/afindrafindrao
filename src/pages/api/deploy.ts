@@ -88,6 +88,17 @@ export const POST: APIRoute = async ({ request, url }) => {
     const currentUser = await getCurrentUser(request, env.DB);
     const userId = currentUser ? currentUser.id : null;
 
+    // 30-day and never-expiry shares are Pro-only (free accounts and
+    // anonymous visitors are capped at 7 days).
+    const preset = expiresInStr.toLowerCase().trim();
+    if ((preset === '30d' || preset === 'never') && currentUser?.plan !== 'pro') {
+      return jsonError(
+        403,
+        'Les expirations 30 jours et sans expiration sont réservées aux comptes Pro.',
+        'PRO_REQUIRED'
+      );
+    }
+
     const isZip = file.name.toLowerCase().endsWith('.zip');
     const isZipSite = isZip && !!processed.hasIndexHtml ? 1 : 0;
     // Content-Type from the filename extension only — never client-supplied.

@@ -83,7 +83,7 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     void after;
   });
 
-  it('returns expiresAt as null when expiresIn is never', async () => {
+  it('rejects never-expiry for anonymous users (Pro-only; pro path covered in audit regressions)', async () => {
     const formData = new FormData();
     const file = new File(['<h1>Test</h1>'], 'index.html', { type: 'text/html' });
     formData.append('file', file);
@@ -91,9 +91,9 @@ describe('POST /api/deploy (HTTP Seam)', () => {
 
     const response = await POST(createMockAstroContext(formData));
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(403);
     const data = await response.json();
-    expect(data.expiresAt).toBeNull();
+    expect(data.code).toBe('PRO_REQUIRED');
   });
 
   it('sets isProtected flag and password verification metadata when password is provided', async () => {

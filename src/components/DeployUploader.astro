@@ -1,0 +1,641 @@
+---
+import { Upload } from "@lucide/astro";
+
+interface Props {
+  /** Pro accounts unlock the 30-day and never-expiry options. */
+  isPro?: boolean;
+  /** Dashboard use: allow collapsing the composer so the list leads. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  /** Dispatch a window "share-created" event after a native deploy. */
+  notifyOnCreate?: boolean;
+  showDashboardLink?: boolean;
+}
+
+const {
+  isPro = false,
+  collapsible = false,
+  defaultOpen = true,
+  notifyOnCreate = false,
+  showDashboardLink = false,
+} = Astro.props;
+---
+
+<div
+  id="deploy-card"
+  data-notify={notifyOnCreate ? "true" : "false"}
+  class="bg-paper border border-hairline p-6 sm:p-8 shadow-xs"
+>
+  <!-- Header + Mode Tabs -->
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-hairline">
+    <h2 class="font-display text-lg sm:text-xl font-bold text-ink">
+      Partager en un clic
+    </h2>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1 text-xs" aria-label="Mode d’envoi">
+        <button
+          type="button"
+          aria-pressed="true"
+          data-upload-mode="auto"
+          class="upload-mode-tab inline-flex min-h-11 items-center px-3 py-1 border border-ink bg-ink text-white font-medium transition-colors cursor-pointer"
+        >
+          Fichiers
+        </button>
+        <button
+          type="button"
+          aria-pressed="false"
+          data-upload-mode="cli"
+          class="upload-mode-tab inline-flex min-h-11 items-center px-3 py-1 border border-hairline bg-paper text-muted hover:text-ink font-medium transition-colors cursor-pointer"
+        >
+          CLI / Pipe
+        </button>
+      </div>
+      {collapsible && (
+        <button
+          id="uploader-toggle"
+          type="button"
+          aria-expanded={defaultOpen ? "true" : "false"}
+          aria-controls="uploader-body"
+          class="inline-flex min-h-11 items-center px-3.5 border border-hairline bg-surface text-sm font-medium text-ink hover:border-ink transition-colors cursor-pointer whitespace-nowrap"
+        >
+          {defaultOpen ? "Masquer" : "Ouvrir"}
+        </button>
+      )}
+    </div>
+  </div>
+
+  <div id="uploader-body" class:list={[collapsible && !defaultOpen ? "hidden" : ""]}>
+    <!-- CLI / Pipe Panel (hidden by default) -->
+    <div id="cli-panel" class="hidden space-y-4 animate-enter">
+      <p class="text-xs sm:text-sm text-muted">
+        Envoyez du texte ou des données directement depuis votre terminal via <code class="font-mono bg-subtle px-1 text-ink">POST /cli</code> :
+      </p>
+      <div class="border border-hairline bg-paper p-3 sm:p-4 text-xs text-ink overflow-x-auto">
+        <code id="cli-command">echo "Test depuis le terminal" | curl -s -X POST --data-binary @- "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/cli"</code>
+      </div>
+      <button
+        id="copy-cli-btn"
+        type="button"
+        class="inline-flex min-h-11 items-center px-4 py-2 border border-hairline bg-paper text-xs text-ink hover:border-ink transition-colors cursor-pointer"
+      >
+        Copier la commande
+      </button>
+    </div>
+
+    <form id="deploy-form" class="space-y-5">
+      <!-- Drag & Drop Zone -->
+      <div
+        id="dropzone"
+        class="group block border border-dashed border-hairline p-6 sm:p-8 text-center cursor-pointer hover:border-seal transition-colors bg-paper/60 focus-within:ring-2 focus-within:ring-seal focus-within:ring-offset-2"
+      >
+        <input id="file-input" name="file" type="file" multiple class="sr-only" aria-label="Sélectionner des fichiers" aria-describedby="deploy-error" />
+        <label id="dropzone-empty" for="file-input" class="block cursor-pointer">
+          <div class="inline-flex items-center justify-center w-10 h-10 border border-hairline bg-surface text-seal-hover mb-3 group-hover:border-seal transition-colors">
+            <Upload class="w-5 h-5" aria-hidden="true" />
+          </div>
+          <p class="font-display font-semibold text-sm text-ink">
+            Glissez un ou plusieurs fichiers ici
+          </p>
+          <p id="mode-hint" class="text-xs text-muted mt-1.5">
+            Détection automatique : <code class="font-mono bg-subtle px-1">.zip</code> (site), <code class="font-mono bg-subtle px-1">.pdf</code>, fichier unique ou <code class="font-mono bg-subtle px-1">bundle</code> multi-fichiers.
+          </p>
+        </label>
+
+        <!-- Selected Files List -->
+        <div id="dropzone-selected" class="hidden flex-col gap-2 text-left">
+          <div id="selected-files-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+          <div class="flex items-center justify-between pt-2 border-t border-hairline text-xs text-muted">
+            <span id="selected-summary"></span>
+            <div class="flex items-center gap-2">
+              <span class="text-seal-hover underline">+ Ajouter</span>
+              <button
+                id="clear-file-btn"
+                type="button"
+                class="inline-flex min-h-11 items-center px-2 py-0.5 border border-hairline bg-paper text-muted hover:text-seal-hover hover:border-seal transition-colors cursor-pointer"
+              >
+                Tout retirer
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progressive Disclosure: Options & Submit only shown once files are added -->
+      <div id="upload-options" class="hidden space-y-5 animate-enter">
+        <!-- Link Name + Expiration Segmented Pills -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+          <div class="sm:col-span-7">
+            <label for="slug-input" class="block text-sm font-medium text-ink mb-1.5">
+              Nom du lien (optionnel)
+            </label>
+            <div id="slug-field" class="uploader-field flex items-center border border-hairline bg-paper focus-within:border-ink">
+              <span class="px-2.5 py-2 font-mono text-xs text-muted border-r border-hairline bg-subtle/60 select-none">
+                /s/
+              </span>
+              <input
+                id="slug-input"
+                name="slug"
+                type="text"
+                placeholder="mon-prototype"
+                aria-describedby="deploy-error"
+                class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink"
+              />
+            </div>
+            <p class="text-xs text-muted mt-1.5">
+              Uniquement pour les sites .zip. Les autres fichiers reçoivent un lien court automatique.
+            </p>
+          </div>
+
+          <div class="sm:col-span-5">
+            <span class="block text-sm font-medium text-ink mb-1.5">
+              Expiration
+            </span>
+            <input id="expires-input" type="hidden" name="expiresIn" value="7d" />
+            <div
+              id="expires-group"
+              class:list={[
+                "uploader-field grid border border-hairline bg-paper text-xs",
+                isPro ? "grid-cols-4" : "grid-cols-2",
+              ]}
+              role="group"
+              aria-label="Durée d’expiration"
+            >
+              <button type="button" data-exp="24h" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
+                24 h
+              </button>
+              <button
+                type="button"
+                data-exp="7d"
+                aria-pressed="true"
+                class:list={[
+                  "exp-pill min-h-11 py-2 text-center bg-ink text-white font-semibold transition-colors cursor-pointer",
+                  isPro ? "border-r border-hairline" : "",
+                ]}
+              >
+                7 j
+              </button>
+              {isPro && (
+                <>
+                  <button type="button" data-exp="30d" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
+                    30 j
+                  </button>
+                  <button type="button" data-exp="never" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink transition-colors cursor-pointer" title="Sans expiration" aria-label="Sans expiration">
+                    ∞
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Password with Show/Hide -->
+        <div>
+          <label for="password-input" class="block text-sm font-medium text-ink mb-1.5">
+            Mot de passe (optionnel)
+          </label>
+          <div id="password-field" class="uploader-field flex items-center border border-hairline bg-paper focus-within:border-ink">
+            <input
+              id="password-input"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Laisser vide pour un lien public"
+              aria-describedby="deploy-error"
+              class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink"
+            />
+            <button
+              id="toggle-pw-btn"
+              type="button"
+              aria-pressed="false"
+              aria-controls="password-input"
+              class="inline-flex min-h-11 items-center px-3 py-2 text-xs text-muted hover:text-ink border-l border-hairline bg-subtle/40 cursor-pointer shrink-0"
+            >
+              Afficher
+            </button>
+          </div>
+        </div>
+
+        <p id="deploy-error" role="alert" class="text-sm text-seal-hover hidden"></p>
+
+        <button
+          id="deploy-submit"
+          type="submit"
+          class="w-full min-h-11 px-4 py-3 bg-seal-hover text-white text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+        >
+          Lancer &amp; créer le lien
+        </button>
+      </div>
+    </form>
+
+    <div id="deploy-result" role="status" class="hidden mt-6 pt-5 border-t border-hairline space-y-3 animate-enter">
+      <div class="flex items-center justify-between">
+        <p class="text-sm text-verified font-semibold">
+          Lien en ligne et prêt
+        </p>
+        <span class="text-xs text-muted">Afindrafindrao</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          id="result-url"
+          type="text"
+          readonly
+          aria-label="URL du partage créé"
+          class="flex-1 min-w-0 px-3 py-2 border border-hairline bg-paper text-xs font-mono text-ink"
+        />
+        <button
+          id="copy-result-btn"
+          type="button"
+          class="inline-flex min-h-11 items-center px-3 py-2 border border-hairline bg-paper text-xs text-ink hover:border-ink cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          Copier
+        </button>
+      </div>
+      <div class="flex items-center justify-between text-xs">
+        <a id="open-result-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center font-medium text-seal-hover hover:underline">
+          Ouvrir le partage
+        </a>
+        {showDashboardLink && (
+          <a href="/dashboard" class="inline-flex min-h-11 items-center text-muted hover:text-ink">
+            Tableau de bord
+          </a>
+        )}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { saveRecentDeployment, formatBytes } from "../lib/storage";
+
+  const deployCard = document.getElementById("deploy-card");
+  const notifyOnCreate = deployCard?.dataset.notify === "true";
+  const uploaderBody = document.getElementById("uploader-body");
+  const uploaderToggle = document.getElementById("uploader-toggle") as HTMLButtonElement | null;
+
+  const form = document.getElementById("deploy-form") as HTMLFormElement | null;
+  const dropzone = document.getElementById("dropzone");
+  const dropzoneEmpty = document.getElementById("dropzone-empty");
+  const dropzoneSelected = document.getElementById("dropzone-selected");
+  const selectedFilesList = document.getElementById("selected-files-list");
+  const selectedSummary = document.getElementById("selected-summary");
+  const uploadOptions = document.getElementById("upload-options");
+  const fileInput = document.getElementById("file-input") as HTMLInputElement | null;
+  const clearFileBtn = document.getElementById("clear-file-btn");
+  const expiresInput = document.getElementById("expires-input") as HTMLInputElement | null;
+  const expiresGroup = document.getElementById("expires-group");
+  const slugField = document.getElementById("slug-field");
+  const passwordField = document.getElementById("password-field");
+  const pwInput = document.getElementById("password-input") as HTMLInputElement | null;
+  const togglePwBtn = document.getElementById("toggle-pw-btn");
+  const submitBtn = document.getElementById("deploy-submit") as HTMLButtonElement | null;
+  const errorEl = document.getElementById("deploy-error");
+  const resultEl = document.getElementById("deploy-result");
+  const resultUrlInput = document.getElementById("result-url") as HTMLInputElement | null;
+  const openResultLink = document.getElementById("open-result-link") as HTMLAnchorElement | null;
+  const copyBtn = document.getElementById("copy-result-btn");
+
+  const API_BASE = "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev";
+  const cliPanel = document.getElementById("cli-panel");
+  const cliCommandEl = document.getElementById("cli-command");
+  const copyCliBtn = document.getElementById("copy-cli-btn");
+
+  uploaderToggle?.addEventListener("click", () => {
+    if (!uploaderBody) return;
+    const nowHidden = uploaderBody.classList.toggle("hidden");
+    uploaderToggle.setAttribute("aria-expanded", nowHidden ? "false" : "true");
+    uploaderToggle.textContent = nowHidden ? "Ouvrir" : "Masquer";
+  });
+
+  document.querySelectorAll<HTMLButtonElement>(".upload-mode-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const m = tab.dataset.uploadMode || "auto";
+      document.querySelectorAll<HTMLButtonElement>(".upload-mode-tab").forEach((t) => {
+        const active = t === tab;
+        t.setAttribute("aria-pressed", active ? "true" : "false");
+        t.classList.toggle("bg-ink", active);
+        t.classList.toggle("text-white", active);
+        t.classList.toggle("border-ink", active);
+        t.classList.toggle("bg-paper", !active);
+        t.classList.toggle("text-muted", !active);
+        t.classList.toggle("border-hairline", !active);
+      });
+
+      if (m === "cli") {
+        form?.classList.add("hidden");
+        cliPanel?.classList.remove("hidden");
+      } else {
+        cliPanel?.classList.add("hidden");
+        form?.classList.remove("hidden");
+      }
+    });
+  });
+
+  copyCliBtn?.addEventListener("click", async () => {
+    if (!cliCommandEl) return;
+    try {
+      await navigator.clipboard.writeText(cliCommandEl.textContent || "");
+      copyCliBtn.textContent = "Copié";
+    } catch {
+      copyCliBtn.textContent = "Échec de la copie";
+    }
+    setTimeout(() => {
+      copyCliBtn.textContent = "Copier la commande";
+    }, 1500);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>(".exp-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const val = pill.dataset.exp || "7d";
+      if (expiresInput) expiresInput.value = val;
+      document.querySelectorAll<HTMLButtonElement>(".exp-pill").forEach((p) => {
+        const active = p === pill;
+        p.setAttribute("aria-pressed", active ? "true" : "false");
+        p.classList.toggle("bg-ink", active);
+        p.classList.toggle("text-white", active);
+        p.classList.toggle("font-semibold", active);
+        p.classList.toggle("text-muted", !active);
+      });
+    });
+  });
+
+  togglePwBtn?.addEventListener("click", () => {
+    if (!pwInput) return;
+    const isHidden = pwInput.type === "password";
+    pwInput.type = isHidden ? "text" : "password";
+    togglePwBtn.textContent = isHidden ? "Masquer" : "Afficher";
+    togglePwBtn.setAttribute("aria-pressed", isHidden ? "true" : "false");
+  });
+
+  let selectedFiles: File[] = [];
+
+  const updateFileUI = (files: File[]) => {
+    selectedFiles = files;
+    if (selectedFilesList) selectedFilesList.innerHTML = "";
+
+    if (selectedFiles.length > 0) {
+      const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+      selectedFiles.forEach((f, idx) => {
+        const ext = f.name.includes(".") ? f.name.split(".").pop()?.slice(0, 5) : "FILE";
+        // Build with textContent only: file names are attacker-controlled
+        // and must never be interpolated into innerHTML.
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 bg-surface border border-hairline px-3 py-2";
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-2.5 min-w-0";
+
+        const extBadge = document.createElement("span");
+        extBadge.className = "px-1.5 py-0.5 bg-seal-hover text-white font-mono text-xs font-bold shrink-0";
+        extBadge.textContent = (ext || "FILE").toUpperCase();
+
+        const nameEl = document.createElement("span");
+        nameEl.className = "font-mono text-xs text-ink truncate";
+        nameEl.textContent = f.name;
+
+        const sizeEl = document.createElement("span");
+        sizeEl.className = "font-mono text-xs text-muted shrink-0";
+        sizeEl.textContent = formatBytes(f.size);
+
+        left.append(extBadge, nameEl, sizeEl);
+
+        const rmBtn = document.createElement("button");
+        rmBtn.type = "button";
+        rmBtn.className = "inline-flex min-h-11 min-w-11 items-center justify-center font-mono text-xs text-muted hover:text-seal-hover px-1 cursor-pointer shrink-0";
+        rmBtn.textContent = "×";
+        rmBtn.setAttribute("aria-label", `Retirer ${f.name}`);
+        rmBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          updateFileUI(selectedFiles.filter((_, i) => i !== idx));
+        });
+
+        row.append(left, rmBtn);
+        selectedFilesList?.appendChild(row);
+      });
+
+      if (selectedSummary) {
+        const modeLabel = selectedFiles.length > 1 ? "mode bundle" : "mode fichier unique";
+        selectedSummary.textContent = `${selectedFiles.length} fichier(s), ${formatBytes(totalBytes)}, ${modeLabel}`;
+      }
+      dropzoneEmpty?.classList.add("hidden");
+      dropzoneSelected?.classList.remove("hidden");
+      dropzoneSelected?.classList.add("flex");
+      uploadOptions?.classList.remove("hidden");
+    } else {
+      dropzoneEmpty?.classList.remove("hidden");
+      dropzoneSelected?.classList.add("hidden");
+      dropzoneSelected?.classList.remove("flex");
+      uploadOptions?.classList.add("hidden");
+    }
+  };
+
+  const addFiles = (incoming: FileList | null | undefined) => {
+    if (!incoming || incoming.length === 0) return;
+    updateFileUI([...selectedFiles, ...Array.from(incoming)]);
+  };
+
+  clearFileBtn?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (fileInput) fileInput.value = "";
+    updateFileUI([]);
+  });
+
+  fileInput?.addEventListener("change", () => {
+    addFiles(fileInput.files);
+  });
+
+  if (dropzone && fileInput) {
+    dropzone.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement)?.closest("button")) return;
+      fileInput.click();
+    });
+
+    dropzone.addEventListener("keydown", (e) => {
+      // Guard: keydowns from nested controls (Tout retirer, per-file ×)
+      // must not also reopen the file picker.
+      if (e.target !== dropzone) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("border-seal", "bg-subtle/60");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("border-seal", "bg-subtle/60");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const dt = (e as DragEvent).dataTransfer;
+      if (dt?.files?.length) {
+        addFiles(dt.files);
+      }
+    });
+  }
+
+  const slugInput = document.getElementById("slug-input") as HTMLInputElement | null;
+  const submitLabel = submitBtn?.textContent || "";
+
+  function clearInvalid() {
+    fileInput?.removeAttribute("aria-invalid");
+    dropzone?.removeAttribute("aria-invalid");
+    slugField?.removeAttribute("aria-invalid");
+    passwordField?.removeAttribute("aria-invalid");
+    expiresGroup?.removeAttribute("aria-invalid");
+  }
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (errorEl) errorEl.classList.add("hidden");
+    document.getElementById("dashboard-error")?.classList.add("hidden");
+    clearInvalid();
+    resultEl?.classList.add("hidden");
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.setAttribute("aria-busy", "true");
+      submitBtn.textContent = "Envoi en cours...";
+    }
+
+    try {
+      if (selectedFiles.length === 0) {
+        const noFile = new Error("Veuillez sélectionner au moins un fichier.") as Error & { code?: string };
+        noFile.code = "MISSING_FILE";
+        throw noFile;
+      }
+      if (selectedFiles.length > 1) {
+        const bundleForm = new FormData();
+        bundleForm.append("nom", slugInput?.value || "Bundle");
+        bundleForm.append("message", "Bundle");
+        // Honor the selected expiration instead of a hardcoded 60 minutes.
+        const dureeByPreset: Record<string, string> = {
+          "24h": "1440",
+          "7d": "10080",
+          "30d": "43200",
+          never: "0",
+        };
+        bundleForm.append("duree", dureeByPreset[expiresInput?.value || "7d"] || "10080");
+        // Honor the optional password (external bundle API field names).
+        const bundlePassword = pwInput?.value.trim() || "";
+        if (bundlePassword) {
+          bundleForm.append("password", bundlePassword);
+          bundleForm.append("motDePasse", bundlePassword);
+        }
+        for (const f of selectedFiles) {
+          bundleForm.append("fichiers", f);
+        }
+        const res = await fetch(`${API_BASE}/bundle`, { method: "POST", body: bundleForm });
+        const text = await res.text();
+        let bundleUrl = text.trim();
+        try {
+          const json = JSON.parse(text);
+          const bId = json.bundleId || json.id;
+          bundleUrl = bId
+            ? `${window.location.origin}/bundle/${bId}`
+            : json.lienBundle || json.lien || json.url || bundleUrl;
+        } catch {}
+        if (!res.ok) throw new Error(text || "Échec de l’envoi du bundle.");
+        if (resultUrlInput) resultUrlInput.value = bundleUrl;
+        if (openResultLink) openResultLink.href = bundleUrl;
+        resultEl?.classList.remove("hidden");
+      } else {
+        const singleForm = new FormData(form);
+        singleForm.set("file", selectedFiles[0]);
+        const res = await fetch("/api/deploy", {
+          method: "POST",
+          body: singleForm,
+        });
+        const data = (await res.json()) as any;
+        if (!res.ok || !data.success) {
+          const err = new Error(data.error || "Échec de l’envoi.") as Error & { code?: string };
+          err.code = data.code;
+          throw err;
+        }
+
+        saveRecentDeployment({
+          id: data.id,
+          slug: data.slug,
+          url: data.url,
+          manageToken: data.manageToken,
+          createdAt: new Date().toISOString(),
+          expiresAt: data.expiresAt,
+          fileCount: data.fileCount,
+          size: data.size,
+          isProtected: Boolean(data.isProtected),
+        });
+
+        if (resultUrlInput) resultUrlInput.value = data.url;
+        if (openResultLink) openResultLink.href = data.url;
+        resultEl?.classList.remove("hidden");
+
+        if (notifyOnCreate) {
+          window.dispatchEvent(
+            new CustomEvent("share-created", {
+              detail: {
+                id: data.id,
+                slug: data.slug,
+                url: data.url,
+                expiresAt: data.expiresAt,
+                isProtected: Boolean(data.isProtected),
+                isZipSite: Boolean(data.isZipSite),
+                filename: selectedFiles[0].name,
+                size: data.size ?? selectedFiles[0].size,
+              },
+            })
+          );
+        }
+      }
+    } catch (err: any) {
+      if (errorEl) {
+        errorEl.textContent = err?.message || "Erreur lors de l’envoi.";
+        errorEl.classList.remove("hidden");
+      }
+      const code = String(err?.code || "");
+      if (code === "SLUG_TAKEN") {
+        slugField?.setAttribute("aria-invalid", "true");
+      } else if (code === "PASSWORD_TOO_LONG") {
+        passwordField?.setAttribute("aria-invalid", "true");
+      } else if (code === "PRO_REQUIRED") {
+        expiresGroup?.setAttribute("aria-invalid", "true");
+      } else if (code) {
+        dropzone?.setAttribute("aria-invalid", "true");
+        fileInput?.setAttribute("aria-invalid", "true");
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.removeAttribute("aria-busy");
+        submitBtn.textContent = submitLabel;
+      }
+    }
+  });
+
+  copyBtn?.addEventListener("click", async () => {
+    if (!resultUrlInput) return;
+    try {
+      await navigator.clipboard.writeText(resultUrlInput.value);
+      copyBtn.textContent = "Copié";
+    } catch {
+      copyBtn.textContent = "Échec de la copie";
+    }
+    setTimeout(() => {
+      copyBtn.textContent = "Copier";
+    }, 1500);
+  });
+</script>
+
+<style>
+  .uploader-field[aria-invalid="true"],
+  #dropzone[aria-invalid="true"] {
+    border-color: var(--color-seal-hover);
+  }
+</style>

@@ -107,6 +107,7 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
                     id: user.id,
                     email: user.email,
                     created_at: user.created_at,
+                    plan: user.plan ?? 'free',
                     expires_at: sess.expires_at,
                   } as unknown as T;
                 }

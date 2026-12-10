@@ -18,6 +18,8 @@ export interface UserRecord {
   email: string;
   password_hash: string;
   created_at: string;
+  /** 'free' (default) or 'pro' — pro unlocks 30d / never expiry. */
+  plan?: string;
 }
 
 export interface SessionRecord {

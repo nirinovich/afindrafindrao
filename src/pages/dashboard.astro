@@ -1,13 +1,13 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import ShareUploader from "../components/ShareUploader.astro";
+import DeployUploader from "../components/DeployUploader.astro";
 import { formatBytes } from "../lib/storage";
 import { getCfEnv, type ShareRecord } from "../lib/cf-env";
 import { getCurrentUser } from "../lib/auth";
 
 export const prerender = false;
 
-let user: { id: string; email: string } | null = null;
+let user: { id: string; email: string; plan?: string } | null = null;
 let serverShares: ShareRecord[] = [];
 
 try {
@@ -50,7 +50,12 @@ if (!user) {
       </a>
     </div>
 
-    <ShareUploader defaultOpen={serverShares.length === 0} />
+    <DeployUploader
+      isPro={user.plan === "pro"}
+      collapsible
+      defaultOpen={serverShares.length === 0}
+      notifyOnCreate
+    />
 
     <p id="dashboard-error" role="alert" class="hidden text-sm text-seal-hover"></p>
 
@@ -143,7 +148,7 @@ if (!user) {
 
     function showError(message: string) {
       // One visible alert at a time across the uploader and the list actions.
-      document.getElementById("dash-error")?.classList.add("hidden");
+      document.getElementById("deploy-error")?.classList.add("hidden");
       if (!errorEl) return;
       errorEl.textContent = message;
       errorEl.classList.remove("hidden");

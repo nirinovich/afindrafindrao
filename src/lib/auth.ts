@@ -49,7 +49,7 @@ export async function deleteSession(db: CfEnv['DB'], cookieHeader: string | null
 export async function getCurrentUser(
   request: Request,
   db: CfEnv['DB']
-): Promise<Pick<UserRecord, 'id' | 'email' | 'created_at'> | null> {
+): Promise<Pick<UserRecord, 'id' | 'email' | 'created_at' | 'plan'> | null> {
   const cookies = parseCookies(request.headers.get('cookie'));
   const rawToken = cookies[SESSION_COOKIE_NAME];
   if (!rawToken) return null;
@@ -57,14 +57,14 @@ export async function getCurrentUser(
   const tokenHash = await hashToken(rawToken);
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.created_at, s.expires_at
+      `SELECT u.id, u.email, u.created_at, u.plan, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.id = ?
        LIMIT 1`
     )
     .bind(tokenHash)
-    .first<{ id: string; email: string; created_at: string; expires_at: string }>();
+    .first<{ id: string; email: string; created_at: string; plan?: string | null; expires_at: string }>();
 
   if (!row) return null;
   if (Date.parse(row.expires_at) <= Date.now()) {
@@ -72,5 +72,5 @@ export async function getCurrentUser(
     return null;
   }
 
-  return { id: row.id, email: row.email, created_at: row.created_at };
+  return { id: row.id, email: row.email, created_at: row.created_at, plan: row.plan ?? 'free' };
 }
