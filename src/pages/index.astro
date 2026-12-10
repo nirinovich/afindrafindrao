@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroAscii from "../components/HeroAscii.astro";
+import { Upload, Globe, Eye, ShieldCheck, Check } from "@lucide/astro";
 import { getCfEnv } from "../lib/cf-env";
 import { getCurrentUser } from "../lib/auth";
 
@@ -19,101 +20,95 @@ try {
   <HeroAscii user={user} />
 
   <!-- Quick Uploader (Tiiny-style frictionless upload) -->
-  <section id="deposer" class="max-w-6xl mx-auto px-4 sm:px-8 py-14 sm:py-20">
-    <div class="max-w-2xl mx-auto">
-      <div class="flex items-center justify-between gap-2 mb-4 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
-        <div class="flex items-center gap-2">
-          <span class="text-seal font-semibold">[02]</span>
-          <div class="w-6 h-px bg-hairline"></div>
-          <span>DÉPÔT RAPIDE · HÉBERGEMENT INSTANTANÉ</span>
-        </div>
-        <span class="hidden sm:inline text-[10px] text-muted">
-          {user ? `CONNECTÉ : ${user.email}` : "SANS COMPTE"}
-        </span>
-      </div>
-
-      <div class="relative bg-surface border border-hairline p-6 sm:p-8 shadow-xs">
-        <!-- Corner accents matching hero -->
-        <div class="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-ink/30 pointer-events-none"></div>
-        <div class="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-ink/30 pointer-events-none"></div>
-        <div class="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-ink/30 pointer-events-none"></div>
-        <div class="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-ink/30 pointer-events-none"></div>
-
-        <!-- Header + Interactive Format Mode Tabs -->
+  <section id="deposer" class="border-t border-hairline bg-surface py-14 sm:py-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8">
+      <div class="bg-paper border border-hairline p-6 sm:p-8 shadow-xs">
+        <!-- Header + Mode Tabs -->
         <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-hairline">
-          <h2 class="font-mono text-base sm:text-lg font-bold tracking-tight text-ink">
-            PARTAGER EN UN CLIC
+          <h2 class="font-display text-lg sm:text-xl font-bold text-ink">
+            Partager en un clic
           </h2>
-          <div class="flex items-center gap-1 font-mono text-[10px]" role="tablist" aria-label="Type de fichier">
+          <div class="flex flex-wrap items-center gap-1 text-xs" aria-label="Mode d’envoi">
             <button
               type="button"
-              data-upload-mode="zip"
-              class="upload-mode-tab px-2.5 py-1 border border-ink bg-ink text-white transition-colors cursor-pointer"
+              aria-pressed="true"
+              data-upload-mode="auto"
+              class="upload-mode-tab inline-flex min-h-11 items-center px-3 py-1 border border-ink bg-ink text-white font-medium transition-colors cursor-pointer"
             >
-              .ZIP / HTML
+              Fichiers
             </button>
             <button
               type="button"
-              data-upload-mode="pdf"
-              class="upload-mode-tab px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink transition-colors cursor-pointer"
+              aria-pressed="false"
+              data-upload-mode="cli"
+              class="upload-mode-tab inline-flex min-h-11 items-center px-3 py-1 border border-hairline bg-paper text-muted hover:text-ink font-medium transition-colors cursor-pointer"
             >
-              .PDF
-            </button>
-            <button
-              type="button"
-              data-upload-mode="any"
-              class="upload-mode-tab px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink transition-colors cursor-pointer"
-            >
-              TOUT FICHIER
+              CLI / Pipe
             </button>
           </div>
         </div>
 
+        <!-- CLI / Pipe Panel (hidden by default) -->
+        <div id="cli-panel" class="hidden space-y-4 animate-enter">
+          <p class="text-xs sm:text-sm text-muted">
+            Envoyez du texte ou des données directement depuis votre terminal via <code class="font-mono bg-subtle px-1 text-ink">POST /cli</code> :
+          </p>
+          <div class="border border-hairline bg-paper p-3 sm:p-4 font-mono text-xs text-ink overflow-x-auto">
+            <code id="cli-command">echo "Test depuis le terminal" | curl -s -X POST --data-binary @- "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/cli"</code>
+          </div>
+          <button
+            id="copy-cli-btn"
+            type="button"
+            class="inline-flex min-h-11 items-center px-4 py-2 border border-hairline bg-paper text-xs text-ink hover:border-ink transition-colors cursor-pointer"
+          >
+            Copier la commande
+          </button>
+        </div>
+
         <form id="deploy-form" class="space-y-5">
           <!-- Drag & Drop Zone -->
-          <label
+          <div
             id="dropzone"
-            for="file-input"
-            class="group block border border-dashed border-hairline p-7 sm:p-9 text-center cursor-pointer hover:border-seal transition-colors bg-paper/60"
+            class="group block border border-dashed border-hairline p-6 sm:p-8 text-center cursor-pointer hover:border-seal transition-colors bg-paper/60"
           >
-            <input id="file-input" name="file" type="file" class="sr-only" required />
-            <div id="dropzone-empty">
-              <div class="inline-flex items-center justify-center w-10 h-10 border border-hairline bg-surface text-seal font-mono text-lg mb-3 group-hover:border-seal transition-colors">
-                ↑
+            <input id="file-input" name="file" type="file" multiple class="sr-only" aria-label="Sélectionner des fichiers" />
+            <label id="dropzone-empty" for="file-input" class="block cursor-pointer">
+              <div class="inline-flex items-center justify-center w-10 h-10 border border-hairline bg-surface text-seal mb-3 group-hover:border-seal transition-colors">
+                <Upload class="w-5 h-5" />
               </div>
               <p class="font-mono font-semibold text-xs sm:text-sm text-ink">
-                GLISSER UN FICHIER ICI OU CLIQUER POUR PARCOURIR
+                GLISSER UN OU PLUSIEURS FICHIERS ICI
               </p>
               <p id="mode-hint" class="text-xs text-muted mt-1.5">
-                Déposez une archive <code class="font-mono bg-subtle px-1">.zip</code> contenant un <code class="font-mono bg-subtle px-1">index.html</code> (max 25 Mo).
+                Détection automatique : <code class="font-mono bg-subtle px-1">.zip</code> (site), <code class="font-mono bg-subtle px-1">.pdf</code>, fichier unique ou <code class="font-mono bg-subtle px-1">bundle</code> multi-fichiers.
               </p>
-            </div>
+            </label>
 
-            <!-- Selected File Chip -->
-            <div id="dropzone-selected" class="hidden items-center justify-between gap-3 bg-surface border border-hairline px-4 py-3 text-left">
-              <div class="flex items-center gap-3 min-w-0">
-                <span id="file-ext-badge" class="px-2 py-1 bg-seal text-white font-mono text-[10px] font-bold uppercase shrink-0">
-                  FILE
-                </span>
-                <div class="min-w-0">
-                  <p id="file-label" class="font-mono text-xs sm:text-sm font-semibold text-ink truncate"></p>
-                  <p id="file-size" class="font-mono text-[11px] text-muted"></p>
+            <!-- Selected Files List -->
+            <div id="dropzone-selected" class="hidden flex-col gap-2 text-left">
+              <div id="selected-files-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+              <div class="flex items-center justify-between pt-2 border-t border-hairline text-xs text-muted">
+                <span id="selected-summary"></span>
+                <div class="flex items-center gap-2">
+                  <span class="text-seal-hover underline">+ Ajouter</span>
+                  <button
+                    id="clear-file-btn"
+                    type="button"
+                    class="inline-flex min-h-11 items-center px-2 py-0.5 border border-hairline bg-paper text-muted hover:text-seal-hover hover:border-seal transition-colors cursor-pointer"
+                  >
+                    Tout retirer
+                  </button>
                 </div>
               </div>
-              <button
-                id="clear-file-btn"
-                type="button"
-                class="px-2.5 py-1 border border-hairline bg-paper font-mono text-[10px] uppercase text-muted hover:text-seal hover:border-seal transition-colors cursor-pointer shrink-0"
-              >
-                × Retirer
-              </button>
             </div>
-          </label>
+          </div>
 
-          <!-- Link Name + Expiration Segmented Pills -->
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+          <!-- Progressive Disclosure: Options & Submit only shown once files are added -->
+          <div id="upload-options" class="hidden space-y-5 animate-enter">
+            <!-- Link Name + Expiration Segmented Pills -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
             <div class="sm:col-span-7">
-              <label for="slug-input" class="block font-mono text-[11px] uppercase tracking-wider text-muted mb-1.5">
+              <label for="slug-input" class="block text-sm font-medium text-ink mb-1.5">
                 Nom du lien (optionnel)
               </label>
               <div class="flex items-center border border-hairline bg-paper focus-within:border-ink">
@@ -125,36 +120,56 @@ try {
                   name="slug"
                   type="text"
                   placeholder="mon-prototype"
-                  class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink focus:outline-none"
+                  aria-describedby="deploy-error"
+                  class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink"
                 />
               </div>
             </div>
 
             <div class="sm:col-span-5">
-              <span class="block font-mono text-[11px] uppercase tracking-wider text-muted mb-1.5">
+              <span class="block text-sm font-medium text-ink mb-1.5">
                 Expiration
               </span>
               <input id="expires-input" type="hidden" name="expiresIn" value="7d" />
-              <div class="grid grid-cols-4 border border-hairline bg-paper font-mono text-xs" role="group" aria-label="Durée d'expiration">
-                <button type="button" data-exp="24h" class="exp-pill py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
-                  24H
+              <div
+                class:list={[
+                  "grid border border-hairline bg-paper font-mono text-xs",
+                  user ? "grid-cols-4" : "grid-cols-2",
+                ]}
+                role="group"
+                aria-label="Durée d'expiration"
+              >
+                <button type="button" data-exp="24h" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
+                  24 h
                 </button>
-                <button type="button" data-exp="7d" class="exp-pill py-2 text-center bg-ink text-white font-semibold border-r border-hairline transition-colors cursor-pointer">
-                  7J
+                <button
+                  type="button"
+                  data-exp="7d"
+                  aria-pressed="true"
+                  class:list={[
+                    "exp-pill min-h-11 py-2 text-center bg-ink text-white font-semibold transition-colors cursor-pointer",
+                    user ? "border-r border-hairline" : "",
+                  ]}
+                >
+                  7 j
                 </button>
-                <button type="button" data-exp="30d" class="exp-pill py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
-                  30J
-                </button>
-                <button type="button" data-exp="never" class="exp-pill py-2 text-center text-muted hover:text-ink transition-colors cursor-pointer" title="Sans expiration">
-                  ∞
-                </button>
+                {user && (
+                  <>
+                    <button type="button" data-exp="30d" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink border-r border-hairline transition-colors cursor-pointer">
+                      30 j
+                    </button>
+                    <button type="button" data-exp="never" aria-pressed="false" class="exp-pill min-h-11 py-2 text-center text-muted hover:text-ink transition-colors cursor-pointer" title="Sans expiration" aria-label="Sans expiration">
+                      ∞
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
           <!-- Optional Password with Show/Hide -->
           <div>
-            <label for="password-input" class="block font-mono text-[11px] uppercase tracking-wider text-muted mb-1.5">
+            <label for="password-input" class="block text-sm font-medium text-ink mb-1.5">
               Mot de passe (optionnel)
             </label>
             <div class="flex items-center border border-hairline bg-paper focus-within:border-ink">
@@ -164,35 +179,39 @@ try {
                 type="password"
                 autocomplete="new-password"
                 placeholder="Laisser vide pour un lien public"
-                class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink focus:outline-none"
+                aria-describedby="deploy-error"
+                class="w-full px-3 py-2 bg-transparent font-mono text-xs sm:text-sm text-ink"
               />
               <button
                 id="toggle-pw-btn"
                 type="button"
-                class="px-3 py-2 font-mono text-[10px] uppercase text-muted hover:text-ink border-l border-hairline bg-subtle/40 cursor-pointer shrink-0"
+                aria-pressed="false"
+                aria-controls="password-input"
+                class="inline-flex min-h-11 items-center px-3 py-2 text-xs text-muted hover:text-ink border-l border-hairline bg-subtle/40 cursor-pointer shrink-0"
               >
                 Afficher
               </button>
             </div>
           </div>
 
-          <p id="deploy-error" class="text-xs font-mono text-seal hidden"></p>
+          <p id="deploy-error" role="alert" class="text-sm text-seal-hover hidden"></p>
 
-          <button
-            id="deploy-submit"
-            type="submit"
-            class="w-full px-4 py-3 bg-seal text-white font-mono text-xs sm:text-sm font-semibold uppercase tracking-wider border border-seal hover:bg-seal-hover hover:border-seal-hover transition-colors cursor-pointer"
-          >
-            LANCER &amp; OBTENIR LE LIEN →
-          </button>
+            <button
+              id="deploy-submit"
+              type="submit"
+              class="w-full min-h-11 px-4 py-3 bg-seal-hover text-white text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              Lancer &amp; créer le lien
+            </button>
+          </div>
         </form>
 
-        <div id="deploy-result" class="hidden mt-6 pt-5 border-t border-hairline space-y-3">
+        <div id="deploy-result" class="hidden mt-6 pt-5 border-t border-hairline space-y-3 animate-enter">
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[11px] uppercase tracking-wider text-verified font-semibold">
-              ● LIEN EN LIGNE ET PRÊT
+            <p class="text-sm text-verified font-semibold">
+              Lien en ligne et prêt
             </p>
-            <span class="font-mono text-[10px] text-muted">STOCKÉ SUR R2</span>
+            <span class="font-mono text-xs text-muted">Afindrafindrao</span>
           </div>
           <div class="flex items-center gap-2">
             <input
@@ -204,18 +223,20 @@ try {
             <button
               id="copy-result-btn"
               type="button"
-              class="px-3 py-2 border border-hairline bg-paper font-mono text-xs uppercase text-ink hover:border-ink cursor-pointer whitespace-nowrap"
+              class="inline-flex min-h-11 items-center px-3 py-2 border border-hairline bg-paper text-xs text-ink hover:border-ink cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Copier
             </button>
           </div>
           <div class="flex items-center justify-between text-xs font-mono">
-            <a id="open-result-link" href="#" class="font-medium text-seal hover:underline">
-              OUVRIR LE PARTAGE →
+            <a id="open-result-link" href="#" target="_blank" rel="noopener noreferrer" class="font-medium text-seal-hover hover:underline">
+              Ouvrir le partage
             </a>
-            <a href="/dashboard" class="text-muted hover:text-ink">
-              TABLEAU DE BORD
-            </a>
+            {user && (
+              <a href="/dashboard" class="text-muted hover:text-ink">
+                Tableau de bord
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -223,15 +244,15 @@ try {
   </section>
 
   <!-- Features / Use Cases -->
-  <section id="fonctionnalites" class="border-t border-hairline bg-surface/60 py-14 sm:py-20">
-    <div class="max-w-6xl mx-auto px-4 sm:px-8">
+  <section id="fonctionnalites" class="relative overflow-hidden border-t border-hairline bg-paper py-14 sm:py-20">
+    <!-- Subtle transparent geometric link watermark -->
+    <svg aria-hidden="true" class="pointer-events-none absolute -right-16 -top-16 w-72 h-72 text-ink opacity-[0.035]" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="12">
+      <path d="M 88 112 L 62 138 C 46 154 24 132 40 116 L 76 80 C 92 64 114 86 98 102" />
+      <path d="M 112 88 L 138 62 C 154 46 176 68 160 84 L 124 120 C 108 136 86 114 102 98" />
+    </svg>
+    <div class="relative max-w-6xl mx-auto px-4 sm:px-8">
       <div class="max-w-2xl mb-10">
-        <div class="flex items-center gap-2 mb-3 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
-          <span class="text-seal font-semibold">[03]</span>
-          <div class="w-6 h-px bg-hairline"></div>
-          <span>ARCHITECTURE · EDGE R2 &amp; D1</span>
-        </div>
-        <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-ink">
           Conçu pour livrer vite, sans friction
         </h2>
         <p class="text-sm sm:text-base text-muted mt-2">
@@ -240,22 +261,22 @@ try {
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-surface border border-hairline p-6 space-y-2.5">
-          <div class="font-mono text-[10px] text-seal tracking-widest">03.1 // STATIC HOSTING</div>
+        <div class="bg-surface border border-hairline p-6 space-y-3">
+          <Globe class="w-5 h-5 text-seal" aria-hidden="true" />
           <p class="font-display font-bold text-base text-ink">Prototypes .zip en ligne</p>
           <p class="text-sm text-muted leading-relaxed">
-            Les archives contenant un <code class="font-mono text-xs bg-subtle px-1">index.html</code> sont extraites sur R2 et servies sur une URL dédiée <code class="font-mono text-xs bg-subtle px-1">/s/slug/</code>.
+            Les archives contenant un <code class="font-mono text-xs bg-subtle px-1">index.html</code> sont extraites sur Afindrafindrao et servies sur une URL dédiée <code class="font-mono text-xs bg-subtle px-1">/s/slug/</code>.
           </p>
         </div>
-        <div class="bg-surface border border-hairline p-6 space-y-2.5">
-          <div class="font-mono text-[10px] text-seal tracking-widest">03.2 // STREAMING</div>
+        <div class="bg-surface border border-hairline p-6 space-y-3">
+          <Eye class="w-5 h-5 text-seal" aria-hidden="true" />
           <p class="font-display font-bold text-base text-ink">Aperçu direct &amp; téléchargement</p>
           <p class="text-sm text-muted leading-relaxed">
-            Vos destinataires consultent PDF, images, HTML et fichiers texte directement dans le navigateur, ou téléchargent n'importe quel format.
+            Vos destinataires consultent PDF, images, HTML et fichiers texte directement dans le navigateur, ou téléchargent n’importe quel format.
           </p>
         </div>
-        <div class="bg-surface border border-hairline p-6 space-y-2.5">
-          <div class="font-mono text-[10px] text-seal tracking-widest">03.3 // ZERO-TRUST</div>
+        <div class="bg-surface border border-hairline p-6 space-y-3">
+          <ShieldCheck class="w-5 h-5 text-seal" aria-hidden="true" />
           <p class="font-display font-bold text-base text-ink">Liens scellés côté serveur</p>
           <p class="text-sm text-muted leading-relaxed">
             Mot de passe haché en PBKDF2-SHA256, cookie <code class="font-mono text-xs bg-subtle px-1">HttpOnly</code> signé et en-têtes CSP stricts sur chaque aperçu.
@@ -266,69 +287,82 @@ try {
   </section>
 
   <!-- Pricing -->
-  <section id="tarifs" class="border-t border-hairline py-14 sm:py-20">
+  <section id="tarifs" class="border-t border-hairline bg-subtle/60 py-14 sm:py-20">
     <div class="max-w-6xl mx-auto px-4 sm:px-8">
-      <div class="max-w-2xl mb-10">
-        <div class="flex items-center gap-2 mb-3 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
-          <span class="text-seal font-semibold">[04]</span>
-          <div class="w-6 h-px bg-hairline"></div>
-          <span>TARIFS · TRANSPARENCE</span>
-        </div>
-        <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">
+      <div class="max-w-2xl mx-auto text-center mb-10">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-ink">
           Tarifs simples et transparents
         </h2>
         <p class="text-sm sm:text-base text-muted mt-2">
-          Commencez gratuitement sans carte bancaire, ou créez un compte pour synchroniser vos partages entre vos appareils.
+          Gratuit sans carte bancaire ; un compte synchronise vos partages.
         </p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="bg-surface border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div class="space-y-4">
             <div>
-              <div class="font-mono text-[10px] text-muted tracking-widest mb-1">PLAN.01</div>
               <h3 class="font-display text-lg font-bold text-ink">Gratuit</h3>
-              <p class="text-xs text-muted mt-1">Pour vos envois ponctuels et prototypes rapides</p>
+              <p class="text-xs text-muted mt-1">Envois ponctuels et prototypes rapides</p>
             </div>
-            <p class="font-mono text-3xl font-bold text-ink">0 € <span class="text-xs font-normal text-muted">/ MOIS</span></p>
-            <ul class="space-y-2 text-sm text-muted font-mono text-xs">
-              <li>+ Jusqu'à 25 Mo par fichier ou archive .zip</li>
-              <li>+ Expiration configurable (24h, 7j, 30j ou illimitée)</li>
-              <li>+ Protection par mot de passe côté serveur</li>
-              <li>+ Historique synchronisé avec compte gratuit</li>
+            <p class="font-mono text-3xl font-bold text-ink">0 Ar <span class="text-xs font-normal text-muted">/ mois</span></p>
+            <ul class="space-y-2 text-muted text-xs">
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>25 Mo par fichier ou archive .zip</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Expiration 24 h ou 7 j</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Mot de passe côté serveur</span></li>
             </ul>
           </div>
           <a
             href={user ? "/dashboard" : "/inscription"}
-            class="inline-flex items-center justify-center px-4 py-2.5 border border-hairline bg-paper font-mono text-xs uppercase tracking-wider font-semibold text-ink hover:border-ink transition-colors"
+            class="inline-flex min-h-11 items-center justify-center px-4 py-2.5 border border-hairline bg-paper text-sm font-semibold text-ink hover:border-ink transition-colors"
           >
-            {user ? "ACCÉDER AU TABLEAU DE BORD" : "CRÉER UN COMPTE GRATUIT"}
+            {user ? "Accéder au tableau de bord" : "Créer un compte gratuit"}
           </a>
         </div>
 
-        <div class="bg-surface border-2 border-ink p-6 sm:p-8 flex flex-col justify-between space-y-6">
+        <div class="bg-surface border-2 border-ink p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-xs">
           <div class="space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <div class="font-mono text-[10px] text-seal tracking-widest mb-1">PLAN.02</div>
                 <h3 class="font-display text-lg font-bold text-ink">Pro</h3>
               </div>
-              <span class="px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider bg-subtle border border-hairline text-ink">Bientôt</span>
+              <span class="px-2 py-0.5 text-xs bg-subtle border border-hairline text-ink">Bientôt</span>
             </div>
-            <p class="text-xs text-muted mt-1">Pour les freelances, studios et équipes produit</p>
-            <p class="font-mono text-3xl font-bold text-ink">9 € <span class="text-xs font-normal text-muted">/ MOIS</span></p>
-            <ul class="space-y-2 text-sm text-muted font-mono text-xs">
-              <li>+ Fichiers jusqu'à 250 Mo</li>
-              <li>+ Domaines personnalisés sur vos liens /s/slug/</li>
-              <li>+ Compteur de vues et expiration après N lectures</li>
-              <li>+ Support prioritaire</li>
+            <p class="text-xs text-muted mt-1">Freelances, studios et équipes produit</p>
+            <p class="font-mono text-3xl font-bold text-ink">45 000 Ar <span class="text-xs font-normal text-muted">/ mois</span></p>
+            <ul class="space-y-2 text-muted text-xs">
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Fichiers jusqu’à 250 Mo</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Expiration 30 j ou sans limite</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Domaines personnalisés</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Support prioritaire</span></li>
             </ul>
           </div>
           <a
             href="/inscription"
-            class="inline-flex items-center justify-center px-4 py-2.5 bg-seal border border-seal text-white font-mono text-xs uppercase tracking-wider font-semibold hover:bg-seal-hover hover:border-seal-hover transition-colors"
+            class="inline-flex min-h-11 items-center justify-center px-4 py-2.5 bg-seal-hover border border-seal-hover text-white text-sm font-semibold hover:bg-seal hover:border-seal active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none"
           >
-            REJOINDRE AVEC UN COMPTE GRATUIT →
+            Rejoindre avec un compte gratuit
+          </a>
+        </div>
+
+        <div class="bg-surface border border-hairline p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-xs">
+          <div class="space-y-4">
+            <div>
+              <h3 class="font-display text-lg font-bold text-ink">Custom</h3>
+              <p class="text-xs text-muted mt-1">Pour les entreprises et besoins spécifiques</p>
+            </div>
+            <p class="font-mono text-3xl font-bold text-ink">Sur devis</p>
+            <ul class="space-y-2 text-muted text-xs">
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>Stockage et rétention personnalisés</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>SSO &amp; contrôle d’accès avancé</span></li>
+              <li class="flex items-center gap-2"><Check class="w-3.5 h-3.5 text-seal shrink-0" aria-hidden="true" /><span>SLA dédié</span></li>
+            </ul>
+          </div>
+          <a
+            href="/inscription"
+            class="inline-flex min-h-11 items-center justify-center px-4 py-2.5 border border-hairline bg-paper text-sm font-semibold text-ink hover:border-ink transition-colors"
+          >
+            Nous contacter
           </a>
         </div>
       </div>
@@ -336,44 +370,40 @@ try {
   </section>
 
   <!-- FAQ -->
-  <section id="faq" class="border-t border-hairline bg-surface/60 py-14 sm:py-20">
-    <div class="max-w-4xl mx-auto px-4 sm:px-8 space-y-8">
-      <div>
-        <div class="flex items-center gap-2 mb-3 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
-          <span class="text-seal font-semibold">[05]</span>
-          <div class="w-6 h-px bg-hairline"></div>
-          <span>FAQ · PROTOCOLE</span>
-        </div>
-        <h2 class="font-display text-2xl sm:text-3xl font-bold text-ink">Questions fréquentes</h2>
-      </div>
+  <section id="faq" class="border-t border-hairline bg-paper py-14 sm:py-20">
+    <div class="max-w-3xl mx-auto px-4 sm:px-8 space-y-6">
+      <h2 class="font-display text-3xl sm:text-4xl font-bold text-ink">Questions fréquentes</h2>
 
-      <div class="space-y-4">
-        <div class="bg-surface border border-hairline p-5">
-          <h3 class="font-mono font-semibold text-xs sm:text-sm text-ink">
-            01 // Faut-il un compte pour envoyer un fichier ?
-          </h3>
-          <p class="text-sm text-muted mt-2">
-            Non. Vous pouvez déposer un fichier immédiatement depuis l'accueil. Créer un compte gratuit permet de retrouver et supprimer vos liens depuis n'importe quel appareil.
+      <div class="space-y-3">
+        <details class="group bg-surface border border-hairline">
+          <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer list-none font-display font-semibold text-sm text-ink">
+            <span>Faut-il un compte pour envoyer un fichier ?</span>
+            <span class="font-mono text-muted group-open:rotate-45 transition-transform">+</span>
+          </summary>
+          <p class="px-5 pb-5 text-sm text-muted">
+            Non. Vous pouvez déposer un fichier immédiatement depuis l’accueil. Créer un compte gratuit permet de retrouver et supprimer vos liens depuis n’importe quel appareil.
           </p>
-        </div>
+        </details>
 
-        <div class="bg-surface border border-hairline p-5">
-          <h3 class="font-mono font-semibold text-xs sm:text-sm text-ink">
-            02 // Comment fonctionne la protection par mot de passe ?
-          </h3>
-          <p class="text-sm text-muted mt-2">
+        <details class="group bg-surface border border-hairline">
+          <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer list-none font-display font-semibold text-sm text-ink">
+            <span>Comment fonctionne la protection par mot de passe ?</span>
+            <span class="font-mono text-muted group-open:rotate-45 transition-transform">+</span>
+          </summary>
+          <p class="px-5 pb-5 text-sm text-muted">
             Le mot de passe est haché avec un sel unique (PBKDF2-SHA256). Tant que le destinataire n'a pas déverrouillé le lien, ni l'aperçu ni le téléchargement ne sont accessibles.
           </p>
-        </div>
+        </details>
 
-        <div class="bg-surface border border-hairline p-5">
-          <h3 class="font-mono font-semibold text-xs sm:text-sm text-ink">
-            03 // Que deviennent les fichiers expirés ou supprimés ?
-          </h3>
-          <p class="text-sm text-muted mt-2">
-            Dès qu'un lien expire, son accès renvoie une erreur 410 et l'objet est inaccessible. Lorsque vous supprimez un partage depuis le tableau de bord, ses fichiers R2 et ses métadonnées D1 sont effacés immédiatement.
+        <details class="group bg-surface border border-hairline">
+          <summary class="flex items-center justify-between gap-4 p-5 sm:p-6 cursor-pointer list-none font-display font-semibold text-sm text-ink">
+            <span>Que deviennent les fichiers expirés ou supprimés ?</span>
+            <span class="font-mono text-muted group-open:rotate-45 transition-transform">+</span>
+          </summary>
+          <p class="px-5 pb-5 text-sm text-muted">
+            Dès qu'un lien expire, son accès renvoie une erreur 410 et l'objet est inaccessible. Lorsque vous supprimez un partage depuis le tableau de bord, ses fichiers et ses métadonnées sont effacés immédiatement.
           </p>
-        </div>
+        </details>
       </div>
     </div>
   </section>
@@ -385,12 +415,11 @@ try {
     const dropzone = document.getElementById("dropzone");
     const dropzoneEmpty = document.getElementById("dropzone-empty");
     const dropzoneSelected = document.getElementById("dropzone-selected");
+    const selectedFilesList = document.getElementById("selected-files-list");
+    const selectedSummary = document.getElementById("selected-summary");
+    const uploadOptions = document.getElementById("upload-options");
     const fileInput = document.getElementById("file-input") as HTMLInputElement | null;
-    const fileLabel = document.getElementById("file-label");
-    const fileSizeEl = document.getElementById("file-size");
-    const fileExtBadge = document.getElementById("file-ext-badge");
     const clearFileBtn = document.getElementById("clear-file-btn");
-    const modeHintEl = document.getElementById("mode-hint");
     const expiresInput = document.getElementById("expires-input") as HTMLInputElement | null;
     const pwInput = document.getElementById("password-input") as HTMLInputElement | null;
     const togglePwBtn = document.getElementById("toggle-pw-btn");
@@ -401,17 +430,17 @@ try {
     const openResultLink = document.getElementById("open-result-link") as HTMLAnchorElement | null;
     const copyBtn = document.getElementById("copy-result-btn");
 
-    const modeHints: Record<string, string> = {
-      zip: 'Déposez une archive <code class="font-mono bg-subtle px-1">.zip</code> contenant un <code class="font-mono bg-subtle px-1">index.html</code> (max 25 Mo).',
-      pdf: 'Déposez un document <code class="font-mono bg-subtle px-1">.pdf</code> pour un aperçu direct dans le navigateur (max 25 Mo).',
-      any: 'Déposez n’importe quel fichier (image, code, document, archive — max 25 Mo).',
-    };
+    const API_BASE = "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev";
+    const cliPanel = document.getElementById("cli-panel");
+    const cliCommandEl = document.getElementById("cli-command");
+    const copyCliBtn = document.getElementById("copy-cli-btn");
 
     document.querySelectorAll<HTMLButtonElement>(".upload-mode-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
-        const m = tab.dataset.uploadMode || "zip";
+        const m = tab.dataset.uploadMode || "auto";
         document.querySelectorAll<HTMLButtonElement>(".upload-mode-tab").forEach((t) => {
           const active = t === tab;
+          t.setAttribute("aria-pressed", active ? "true" : "false");
           t.classList.toggle("bg-ink", active);
           t.classList.toggle("text-white", active);
           t.classList.toggle("border-ink", active);
@@ -419,13 +448,28 @@ try {
           t.classList.toggle("text-muted", !active);
           t.classList.toggle("border-hairline", !active);
         });
-        if (modeHintEl && modeHints[m]) {
-          modeHintEl.innerHTML = modeHints[m];
-        }
-        if (fileInput) {
-          fileInput.accept = m === "zip" ? ".zip,text/html" : m === "pdf" ? ".pdf,application/pdf" : "";
+
+        if (m === "cli") {
+          form?.classList.add("hidden");
+          cliPanel?.classList.remove("hidden");
+        } else {
+          cliPanel?.classList.add("hidden");
+          form?.classList.remove("hidden");
         }
       });
+    });
+
+    copyCliBtn?.addEventListener("click", async () => {
+      if (!cliCommandEl) return;
+      try {
+        await navigator.clipboard.writeText(cliCommandEl.textContent || "");
+        copyCliBtn.textContent = "Copié";
+      } catch {
+        copyCliBtn.textContent = "Échec de la copie";
+      }
+      setTimeout(() => {
+        copyCliBtn.textContent = "Copier la commande";
+      }, 1500);
     });
 
     document.querySelectorAll<HTMLButtonElement>(".exp-pill").forEach((pill) => {
@@ -434,6 +478,7 @@ try {
         if (expiresInput) expiresInput.value = val;
         document.querySelectorAll<HTMLButtonElement>(".exp-pill").forEach((p) => {
           const active = p === pill;
+          p.setAttribute("aria-pressed", active ? "true" : "false");
           p.classList.toggle("bg-ink", active);
           p.classList.toggle("text-white", active);
           p.classList.toggle("font-semibold", active);
@@ -447,38 +492,104 @@ try {
       const isHidden = pwInput.type === "password";
       pwInput.type = isHidden ? "text" : "password";
       togglePwBtn.textContent = isHidden ? "Masquer" : "Afficher";
+      togglePwBtn.setAttribute("aria-pressed", isHidden ? "true" : "false");
     });
 
-    const updateFileUI = (f: File | undefined) => {
-      if (f) {
-        if (fileLabel) fileLabel.textContent = f.name;
-        if (fileSizeEl) fileSizeEl.textContent = `${(f.size / (1024 * 1024)).toFixed(2)} Mo`;
-        if (fileExtBadge) {
+    let selectedFiles: File[] = [];
+
+    const updateFileUI = (files: File[]) => {
+      selectedFiles = files;
+      if (selectedFilesList) selectedFilesList.innerHTML = "";
+
+      if (selectedFiles.length > 0) {
+        const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+        selectedFiles.forEach((f, idx) => {
           const ext = f.name.includes(".") ? f.name.split(".").pop()?.slice(0, 5) : "FILE";
-          fileExtBadge.textContent = (ext || "FILE").toUpperCase();
+          // Build with textContent only: file names are attacker-controlled
+          // and must never be interpolated into innerHTML.
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between gap-2 bg-surface border border-hairline px-3 py-2";
+
+          const left = document.createElement("div");
+          left.className = "flex items-center gap-2.5 min-w-0";
+
+          const extBadge = document.createElement("span");
+          extBadge.className = "px-1.5 py-0.5 bg-seal-hover text-white font-mono text-xs font-bold shrink-0";
+          extBadge.textContent = (ext || "FILE").toUpperCase();
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "font-mono text-xs text-ink truncate";
+          nameEl.textContent = f.name;
+
+          const sizeEl = document.createElement("span");
+          sizeEl.className = "font-mono text-xs text-muted shrink-0";
+          sizeEl.textContent = `${(f.size / (1024 * 1024)).toFixed(2)} Mo`;
+
+          left.append(extBadge, nameEl, sizeEl);
+
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "inline-flex min-h-11 min-w-11 items-center justify-center font-mono text-xs text-muted hover:text-seal-hover px-1 cursor-pointer shrink-0";
+          rmBtn.textContent = "×";
+          rmBtn.setAttribute("aria-label", `Retirer ${f.name}`);
+          rmBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            updateFileUI(selectedFiles.filter((_, i) => i !== idx));
+          });
+
+          row.append(left, rmBtn);
+          selectedFilesList?.appendChild(row);
+        });
+
+        if (selectedSummary) {
+          const modeLabel = selectedFiles.length > 1 ? "mode bundle" : "mode fichier unique";
+          selectedSummary.textContent = `${selectedFiles.length} fichier(s) · ${(totalBytes / (1024 * 1024)).toFixed(2)} Mo · ${modeLabel}`;
         }
         dropzoneEmpty?.classList.add("hidden");
         dropzoneSelected?.classList.remove("hidden");
         dropzoneSelected?.classList.add("flex");
+        uploadOptions?.classList.remove("hidden");
       } else {
         dropzoneEmpty?.classList.remove("hidden");
         dropzoneSelected?.classList.add("hidden");
         dropzoneSelected?.classList.remove("flex");
+        uploadOptions?.classList.add("hidden");
       }
+    };
+
+    const addFiles = (incoming: FileList | null | undefined) => {
+      if (!incoming || incoming.length === 0) return;
+      updateFileUI([...selectedFiles, ...Array.from(incoming)]);
     };
 
     clearFileBtn?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (fileInput) fileInput.value = "";
-      updateFileUI(undefined);
+      updateFileUI([]);
     });
 
     fileInput?.addEventListener("change", () => {
-      updateFileUI(fileInput.files?.[0]);
+      addFiles(fileInput.files);
     });
 
     if (dropzone && fileInput) {
+      dropzone.addEventListener("click", (e) => {
+        if ((e.target as HTMLElement)?.closest("button")) return;
+        fileInput.click();
+      });
+
+      dropzone.addEventListener("keydown", (e) => {
+        // Guard: keydowns from nested controls (Tout retirer, per-file ×)
+        // must not also reopen the file picker.
+        if (e.target !== dropzone) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
       ["dragenter", "dragover"].forEach((evt) => {
         dropzone.addEventListener(evt, (e) => {
           e.preventDefault();
@@ -496,62 +607,116 @@ try {
       dropzone.addEventListener("drop", (e) => {
         const dt = (e as DragEvent).dataTransfer;
         if (dt?.files?.length) {
-          fileInput.files = dt.files;
-          updateFileUI(dt.files[0]);
+          addFiles(dt.files);
         }
       });
     }
 
+    const slugInput = document.getElementById("slug-input") as HTMLInputElement | null;
+    const submitLabel = submitBtn?.textContent || "";
+
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (errorEl) errorEl.classList.add("hidden");
+      slugInput?.removeAttribute("aria-invalid");
+      pwInput?.removeAttribute("aria-invalid");
       if (submitBtn) {
         submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
         submitBtn.textContent = "Envoi en cours...";
       }
 
       try {
-        const res = await fetch("/api/deploy", {
-          method: "POST",
-          body: new FormData(form),
-        });
-        const data = (await res.json()) as any;
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || "Échec de l'envoi.");
+        if (selectedFiles.length === 0) {
+          throw new Error("Veuillez sélectionner au moins un fichier.");
         }
+        if (selectedFiles.length > 1) {
+          const bundleForm = new FormData();
+          bundleForm.append("nom", slugInput?.value || "Bundle");
+          bundleForm.append("message", "Bundle");
+          // Honor the selected expiration instead of a hardcoded 60 minutes.
+          const dureeByPreset: Record<string, string> = {
+            "24h": "1440",
+            "7d": "10080",
+            "30d": "43200",
+            never: "0",
+          };
+          bundleForm.append("duree", dureeByPreset[expiresInput?.value || "7d"] || "10080");
+          // Honor the optional password (external bundle API field names).
+          const bundlePassword = pwInput?.value.trim() || "";
+          if (bundlePassword) {
+            bundleForm.append("password", bundlePassword);
+            bundleForm.append("motDePasse", bundlePassword);
+          }
+          for (const f of selectedFiles) {
+            bundleForm.append("fichiers", f);
+          }
+          const res = await fetch(`${API_BASE}/bundle`, { method: "POST", body: bundleForm });
+          const text = await res.text();
+          let bundleUrl = text.trim();
+          try {
+            const json = JSON.parse(text);
+            const bId = json.bundleId || json.id;
+            bundleUrl = bId
+              ? `${window.location.origin}/bundle/${bId}`
+              : json.lienBundle || json.lien || json.url || bundleUrl;
+          } catch {}
+          if (!res.ok) throw new Error(text || "Échec de l’envoi du bundle.");
+          if (resultUrlInput) resultUrlInput.value = bundleUrl;
+          if (openResultLink) openResultLink.href = bundleUrl;
+          resultEl?.classList.remove("hidden");
+        } else {
+          const singleForm = new FormData(form);
+          singleForm.set("file", selectedFiles[0]);
+          const res = await fetch("/api/deploy", {
+            method: "POST",
+            body: singleForm,
+          });
+          const data = (await res.json()) as any;
+          if (!res.ok || !data.success) {
+            throw new Error(data.error || "Échec de l'envoi.");
+          }
 
-        saveRecentDeployment({
-          id: data.id,
-          slug: data.slug,
-          url: data.url,
-          manageToken: data.manageToken,
-          createdAt: new Date().toISOString(),
-          expiresAt: data.expiresAt,
-          fileCount: data.fileCount,
-          size: data.size,
-          isProtected: Boolean(data.isProtected),
-        });
+          saveRecentDeployment({
+            id: data.id,
+            slug: data.slug,
+            url: data.url,
+            manageToken: data.manageToken,
+            createdAt: new Date().toISOString(),
+            expiresAt: data.expiresAt,
+            fileCount: data.fileCount,
+            size: data.size,
+            isProtected: Boolean(data.isProtected),
+          });
 
-        if (resultUrlInput) resultUrlInput.value = data.url;
-        if (openResultLink) openResultLink.href = data.url;
-        resultEl?.classList.remove("hidden");
+          if (resultUrlInput) resultUrlInput.value = data.url;
+          if (openResultLink) openResultLink.href = data.url;
+          resultEl?.classList.remove("hidden");
+        }
       } catch (err: any) {
         if (errorEl) {
-          errorEl.textContent = err?.message || "Erreur lors de l'envoi.";
+          errorEl.textContent = err?.message || "Erreur lors de l’envoi.";
           errorEl.classList.remove("hidden");
         }
+        slugInput?.setAttribute("aria-invalid", "true");
+        pwInput?.setAttribute("aria-invalid", "true");
       } finally {
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.textContent = "Créer le lien de partage";
+          submitBtn.removeAttribute("aria-busy");
+          submitBtn.textContent = submitLabel;
         }
       }
     });
 
     copyBtn?.addEventListener("click", async () => {
       if (!resultUrlInput) return;
-      await navigator.clipboard.writeText(resultUrlInput.value);
-      copyBtn.textContent = "Copié";
+      try {
+        await navigator.clipboard.writeText(resultUrlInput.value);
+        copyBtn.textContent = "Copié";
+      } catch {
+        copyBtn.textContent = "Échec de la copie";
+      }
       setTimeout(() => {
         copyBtn.textContent = "Copier";
       }, 1500);

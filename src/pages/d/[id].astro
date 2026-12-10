@@ -57,7 +57,7 @@ function formatBytes(bytes: number): string {
       <div class="bg-surface border border-hairline rounded-xl p-8 text-center max-w-lg mx-auto">
         <h1 class="font-display text-2xl font-bold text-ink mb-2">Partage introuvable</h1>
         <p class="text-sm text-muted mb-6">
-          Ce lien n'existe pas ou a déjà été supprimé.
+          Ce lien n’existe pas ou a déjà été supprimé.
         </p>
         <a
           href="/"
@@ -145,14 +145,16 @@ function formatBytes(bytes: number): string {
                   type="password"
                   required
                   autocomplete="current-password"
-                  class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink"
+                  aria-describedby="unlock-error"
+                  class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:border-ink"
                   placeholder="Entrez le mot de passe"
                 />
               </div>
-              <p id="unlock-error" class="text-xs text-seal hidden"></p>
+              <p id="unlock-error" role="alert" class="text-sm text-seal-hover hidden"></p>
               <button
+                id="unlock-submit"
                 type="submit"
-                class="w-full px-4 py-2.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                class="w-full min-h-11 px-4 py-2.5 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 Déverrouiller
               </button>
@@ -161,19 +163,37 @@ function formatBytes(bytes: number): string {
         ) : isPreviewable ? (
           <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
             {isImage ? (
-              <div class="p-6 flex justify-center bg-paper/50">
-                <img
-                  src={`/api/preview/${share.id}`}
-                  alt={share.filename}
-                  class="max-h-[70vh] w-auto rounded border border-hairline"
-                />
+              <div id="img-viewer" class="flex flex-col bg-paper/50">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface font-mono text-xs">
+                  <span class="text-muted">Molette pour zoomer · Glisser pour déplacer</span>
+                  <div class="flex items-center gap-1.5">
+                    <button id="zoom-out" type="button" aria-label="Dézoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Dézoomer">−</button>
+                    <span id="zoom-level" aria-live="polite" class="px-2 text-ink min-w-[3.5rem] text-center">100%</span>
+                    <button id="zoom-in" type="button" aria-label="Zoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Zoomer">+</button>
+                    <button id="zoom-reset" type="button" class="inline-flex min-h-11 items-center px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink hover:border-ink cursor-pointer">Réinitialiser</button>
+                    <button id="zoom-fullscreen" type="button" class="inline-flex min-h-11 items-center px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink hover:border-ink cursor-pointer">Plein écran</button>
+                  </div>
+                </div>
+                <div
+                  id="img-stage"
+                  class="relative w-full h-[70vh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
+                  style="touch-action: none;"
+                >
+                  <img
+                    id="zoom-img"
+                    src={`/api/preview/${share.id}`}
+                    alt={share.filename}
+                    draggable="false"
+                    class="max-h-full max-w-full object-contain transition-transform duration-75 ease-out origin-center motion-reduce:transition-none"
+                  />
+                </div>
               </div>
             ) : (
               <iframe
                 src={`/api/preview/${share.id}`}
                 title={`Aperçu de ${share.filename}`}
                 class="w-full h-[72vh] bg-white"
-                sandbox="allow-scripts allow-same-origin"
+                sandbox="allow-scripts"
               />
             )}
           </div>
@@ -195,27 +215,137 @@ function formatBytes(bytes: number): string {
   </section>
 
   <script>
+    const viewer = document.getElementById("img-viewer");
+    const stage = document.getElementById("img-stage");
+    const zoomImg = document.getElementById("zoom-img") as HTMLImageElement | null;
+    const zoomLevelEl = document.getElementById("zoom-level");
+    const zoomInBtn = document.getElementById("zoom-in");
+    const zoomOutBtn = document.getElementById("zoom-out");
+    const zoomResetBtn = document.getElementById("zoom-reset");
+    const zoomFsBtn = document.getElementById("zoom-fullscreen");
+
+    if (stage && zoomImg) {
+      let scale = 1;
+      let tx = 0;
+      let ty = 0;
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+
+      const applyTransform = () => {
+        zoomImg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+        if (zoomLevelEl) zoomLevelEl.textContent = `${Math.round(scale * 100)}%`;
+      };
+
+      const setScale = (next: number) => {
+        scale = Math.max(0.25, Math.min(6, next));
+        if (scale <= 1) {
+          tx = 0;
+          ty = 0;
+        }
+        applyTransform();
+      };
+
+      zoomInBtn?.addEventListener("click", () => setScale(scale * 1.25));
+      zoomOutBtn?.addEventListener("click", () => setScale(scale / 1.25));
+      zoomResetBtn?.addEventListener("click", () => {
+        scale = 1;
+        tx = 0;
+        ty = 0;
+        applyTransform();
+      });
+
+      zoomFsBtn?.addEventListener("click", () => {
+        if (!viewer) return;
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else {
+          viewer.requestFullscreen?.();
+        }
+      });
+
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+          setScale(scale * factor);
+        },
+        { passive: false }
+      );
+
+      stage.addEventListener("dblclick", () => {
+        if (scale > 1.1) {
+          scale = 1;
+          tx = 0;
+          ty = 0;
+        } else {
+          scale = 2;
+        }
+        applyTransform();
+      });
+
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        startX = e.clientX - tx;
+        startY = e.clientY - ty;
+        stage.setPointerCapture(e.pointerId);
+      });
+
+      stage.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        tx = e.clientX - startX;
+        ty = e.clientY - startY;
+        applyTransform();
+      });
+
+      const endDrag = () => {
+        dragging = false;
+      };
+      stage.addEventListener("pointerup", endDrag);
+      stage.addEventListener("pointercancel", endDrag);
+    }
+
     const form = document.getElementById("unlock-form") as HTMLFormElement | null;
     const errorEl = document.getElementById("unlock-error");
+    const submitBtn = document.getElementById("unlock-submit") as HTMLButtonElement | null;
     if (form) {
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         if (errorEl) errorEl.classList.add("hidden");
-        const shareId = form.dataset.shareId;
         const input = document.getElementById("unlock-password") as HTMLInputElement | null;
-        const password = input?.value || "";
-        const res = await fetch(`/api/unlock/${shareId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password }),
-        });
-        if (res.ok) {
-          window.location.reload();
-        } else {
+        input?.removeAttribute("aria-invalid");
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.setAttribute("aria-busy", "true");
+        }
+        try {
+          const shareId = form.dataset.shareId;
+          const password = input?.value || "";
+          const res = await fetch(`/api/unlock/${shareId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password }),
+          });
+          if (res.ok) {
+            window.location.reload();
+            return;
+          }
           const data = (await res.json().catch(() => ({}))) as { error?: string };
           if (errorEl) {
             errorEl.textContent = data.error || "Mot de passe incorrect.";
             errorEl.classList.remove("hidden");
+          }
+          input?.setAttribute("aria-invalid", "true");
+        } catch {
+          if (errorEl) {
+            errorEl.textContent = "Erreur de connexion. Veuillez réessayer.";
+            errorEl.classList.remove("hidden");
+          }
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.removeAttribute("aria-busy");
           }
         }
       });

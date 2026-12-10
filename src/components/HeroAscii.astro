@@ -6,7 +6,7 @@ interface Props {
 const { user = null } = Astro.props;
 ---
 
-<section class="relative min-h-[82vh] overflow-hidden bg-paper text-ink border-b border-hairline">
+<section class="relative min-h-[82svh] overflow-hidden bg-paper text-ink border-b border-hairline">
   <!-- Procedural ASCII / Dot-Matrix Canvas -->
   <canvas
     id="ascii-hero-canvas"
@@ -14,77 +14,64 @@ const { user = null } = Astro.props;
     class="absolute inset-0 w-full h-full pointer-events-none opacity-90"
   ></canvas>
 
-  <!-- Corner Frame Accents -->
-  <div class="absolute top-4 left-3 sm:left-6 w-6 h-6 border-t border-l border-ink/25 z-20 pointer-events-none"></div>
-  <div class="absolute top-4 right-3 sm:right-6 w-6 h-6 border-t border-r border-ink/25 z-20 pointer-events-none"></div>
-  <div class="absolute bottom-12 left-3 sm:left-6 w-6 h-6 border-b border-l border-ink/25 z-20 pointer-events-none"></div>
-  <div class="absolute bottom-12 right-3 sm:right-6 w-6 h-6 border-b border-r border-ink/25 z-20 pointer-events-none"></div>
+  <!-- Corner Frame Accents aligned to max-w-6xl -->
+  <div class="pointer-events-none absolute inset-0 z-20 max-w-6xl mx-auto px-4 sm:px-8">
+    <div class="relative w-full h-full">
+      <div class="absolute top-4 left-0 w-6 h-6 border-t border-l border-ink/25"></div>
+      <div class="absolute top-4 right-0 w-6 h-6 border-t border-r border-ink/25"></div>
+      <div class="absolute bottom-4 left-0 w-6 h-6 border-b border-l border-ink/25"></div>
+      <div class="absolute bottom-4 right-0 w-6 h-6 border-b border-r border-ink/25"></div>
+    </div>
+  </div>
 
   <!-- Main Content -->
-  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24 flex items-center min-h-[82vh]">
-    <div class="w-full lg:w-7/12 lg:ml-auto">
-      <div class="relative border border-hairline bg-surface/90 backdrop-blur-sm p-6 sm:p-10 shadow-xs">
-        <!-- Dithered left accent bar -->
-        <div class="hidden sm:block absolute -left-2 top-6 bottom-6 w-1 dither-bar opacity-60"></div>
-
-        <!-- Eyebrow -->
-        <div class="flex items-center gap-2 mb-4 font-mono text-[10px] sm:text-xs text-muted tracking-widest">
-          <span class="text-seal font-semibold">[01]</span>
-          <div class="w-6 h-px bg-hairline"></div>
-          <span>PARTAGE ÉPHÉMÈRE &amp; LIENS SCELLÉS</span>
-        </div>
-
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24 flex items-center min-h-[76svh]">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
+      <div class="hidden lg:flex lg:col-span-6 items-end">
+        <ul class="max-w-sm space-y-2.5 border border-hairline bg-paper/85 backdrop-blur-sm p-5 text-sm text-ink">
+          <li><span class="text-seal-hover font-semibold">25 Mo</span> par fichier ou archive</li>
+          <li><span class="text-seal-hover font-semibold">Mot de passe</span> vérifié côté serveur</li>
+          <li><span class="text-seal-hover font-semibold">Expiration</span> automatique, de 24 h à 30 j</li>
+        </ul>
+      </div>
+      <div class="lg:col-span-6">
+        <div class="relative border border-hairline bg-surface/92 backdrop-blur-sm p-6 sm:p-10 shadow-xs">
         <!-- Headline -->
         <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-[1.08] mb-4">
-          Déposez. Scellez.<br />
-          <span class="text-seal">Disparaissez.</span>
+          Partagez vos fichiers<br />
+          en un lien <span class="text-seal">scellé.</span>
         </h1>
 
         <!-- Description -->
         <p class="font-sans text-sm sm:text-base text-muted leading-relaxed mb-7 max-w-xl">
-          Hébergez un site <code class="font-mono text-xs px-1.5 py-0.5 bg-subtle text-ink rounded-xs">.zip</code>, un PDF ou tout fichier jusqu'à 25 Mo sur Cloudflare R2. Protégez l'accès par mot de passe et programmez l'autodestruction.
+          Hébergez un site <code class="font-mono text-xs px-1.5 py-0.5 bg-subtle text-ink rounded-xs">.zip</code>, un PDF ou tout fichier jusqu’à 25 Mo, avec mot de passe côté serveur et expiration automatique. Créez un compte gratuit pour gérer vos liens.
         </p>
 
         <!-- Actions -->
-        <div class="flex flex-col sm:flex-row gap-3 mb-8">
+        <div class="flex flex-col lg:flex-row flex-wrap gap-3">
           <a
             href="#deposer"
-            class="inline-flex items-center justify-center px-5 py-2.5 bg-seal text-white font-mono text-xs sm:text-sm font-semibold border border-seal hover:bg-seal-hover hover:border-seal-hover transition-colors"
+            class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-seal-hover text-white font-sans text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none"
           >
-            DÉPOSER UN FICHIER →
+            Créer un lien
           </a>
 
           {user ? (
             <a
               href="/dashboard"
-              class="inline-flex items-center justify-center px-5 py-2.5 bg-surface text-ink font-mono text-xs sm:text-sm border border-hairline hover:border-ink transition-colors"
+              class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
             >
-              MON TABLEAU DE BORD
+              Mon tableau de bord
             </a>
           ) : (
             <a
               href="/inscription"
-              class="inline-flex items-center justify-center px-5 py-2.5 bg-surface text-ink font-mono text-xs sm:text-sm border border-hairline hover:border-ink transition-colors"
+              class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
             >
-              CRÉER UN COMPTE
+              Créer un compte
             </a>
           )}
         </div>
-
-        <!-- Technical Specs Strip -->
-        <div class="grid grid-cols-3 gap-4 pt-5 border-t border-hairline font-mono">
-          <div>
-            <div class="text-sm sm:text-base font-bold text-ink">25 MO</div>
-            <div class="text-[10px] text-muted">LIMITE PAR DÉPÔT</div>
-          </div>
-          <div>
-            <div class="text-sm sm:text-base font-bold text-ink">AUTO-TTL</div>
-            <div class="text-[10px] text-muted">EXPIRATION PROGRAMMÉE</div>
-          </div>
-          <div>
-            <div class="text-sm sm:text-base font-bold text-ink">PIN / MDP</div>
-            <div class="text-[10px] text-muted">ACCÈS CHIFFRÉ</div>
-          </div>
         </div>
       </div>
     </div>
@@ -101,6 +88,9 @@ const { user = null } = Astro.props;
     if (!ctx) return;
 
     const ramp = " .'`^\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+    const rootStyle = getComputedStyle(document.documentElement);
+    const inkRgb = rootStyle.getPropertyValue("--color-ink-rgb").trim() || "20, 20, 19";
+    const sealRgb = rootStyle.getPropertyValue("--color-seal-rgb").trim() || "217, 56, 30";
     let width = 0;
     let height = 0;
     let cols = 0;
@@ -155,7 +145,7 @@ const { user = null } = Astro.props;
         for (let x = 0; x < cols; x += 2) {
           const w = Math.sin(x * 0.08 + t * 0.5) * Math.cos(y * 0.1 - t * 0.4);
           if (w > 0.35) {
-            ctx.fillStyle = "rgba(20, 20, 19, 0.11)";
+            ctx.fillStyle = `rgba(${inkRgb}, 0.11)`;
             ctx.fillText(w > 0.7 ? ":" : "·", x * cellW, y * cellH);
           }
         }
@@ -256,10 +246,10 @@ const { user = null } = Astro.props;
             const lum = lumBuf[idx];
             if (matBuf[idx] === 2) {
               const alpha = 0.45 + lum * 0.55;
-              ctx.fillStyle = `rgba(217, 56, 30, ${alpha.toFixed(2)})`;
+              ctx.fillStyle = `rgba(${sealRgb}, ${alpha.toFixed(2)})`;
             } else {
               const alpha = 0.4 + lum * 0.55;
-              ctx.fillStyle = `rgba(20, 20, 19, ${alpha.toFixed(2)})`;
+              ctx.fillStyle = `rgba(${inkRgb}, ${alpha.toFixed(2)})`;
             }
             ctx.fillText(ch, x * cellW, y * cellH);
           }
@@ -282,12 +272,3 @@ const { user = null } = Astro.props;
     window.addEventListener("resize", resize);
   })();
 </script>
-
-<style>
-  .dither-bar {
-    background-image:
-      repeating-linear-gradient(0deg, transparent 0px, transparent 1px, #141413 1px, #141413 2px),
-      repeating-linear-gradient(90deg, transparent 0px, transparent 1px, #141413 1px, #141413 2px);
-    background-size: 3px 3px;
-  }
-</style>

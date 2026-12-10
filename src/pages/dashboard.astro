@@ -23,6 +23,10 @@ try {
   user = null;
 }
 
+if (!user) {
+  return Astro.redirect("/connexion");
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
@@ -35,316 +39,157 @@ function formatBytes(bytes: number): string {
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div>
         <h1 class="font-display text-2xl sm:text-3xl font-bold text-ink">
-          {user ? "Mes partages" : "Partages récents"}
+          Mes partages
         </h1>
         <p class="text-sm text-muted mt-1">
-          {user
-            ? `Connecté en tant que ${user.email}. Vos liens sont synchronisés sur votre compte.`
-            : "Liens enregistrés sur cet appareil. Connectez-vous pour les synchroniser partout."}
+          {`Connecté en tant que ${user.email}. Vos liens sont synchronisés sur votre compte.`}
         </p>
       </div>
       <a
         href="/"
-        class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity whitespace-nowrap self-start sm:self-auto"
+        class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors whitespace-nowrap self-start sm:self-auto"
       >
         Nouveau partage
       </a>
     </div>
 
-    {!user && (
-      <div class="bg-surface border border-hairline rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p class="font-display font-semibold text-sm text-ink">
-            Synchronisez vos partages entre vos appareils
-          </p>
-          <p class="text-xs text-muted mt-0.5">
-            Créez un compte gratuit pour retrouver et gérer vos liens depuis n'importe quel navigateur.
-          </p>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
+    <p id="dashboard-error" role="alert" class="hidden text-sm text-seal-hover"></p>
+
+    <div id="server-deployments-list" class="space-y-3">
+      {serverShares.length === 0 ? (
+        <div class="bg-surface border border-hairline rounded-xl p-8 text-center">
+          <p class="text-sm text-muted mb-4">Aucun partage sur votre compte pour le moment.</p>
           <a
-            href="/connexion"
-            class="px-3.5 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
+            href="/"
+            class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold"
           >
-            Connexion
-          </a>
-          <a
-            href="/inscription"
-            class="px-3.5 py-1.5 rounded-md bg-ink text-white text-xs font-semibold hover:opacity-90 transition-opacity"
-          >
-            Créer un compte
+            Envoyer un fichier
           </a>
         </div>
-      </div>
-    )}
-
-    {user ? (
-      <div id="server-deployments-list" class="space-y-3">
-        {serverShares.length === 0 ? (
-          <div class="bg-surface border border-hairline rounded-xl p-8 text-center">
-            <p class="text-sm text-muted mb-4">Aucun partage sur votre compte pour le moment.</p>
-            <a
-              href="/"
-              class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold"
-            >
-              Envoyer un fichier
-            </a>
-          </div>
-        ) : (
-          serverShares.map((item) => {
-            const shareUrl = item.is_zip_site ? `/s/${item.slug}/` : `/d/${item.id}`;
-            const expLabel = item.expires_at
-              ? `Expire le ${new Date(item.expires_at).toLocaleDateString("fr-FR")}`
-              : "Sans expiration";
-            const badge = item.password_hash ? "Lien scellé" : "Lien public";
-            return (
-              <div
-                data-share-card={item.id}
-                class="bg-surface border border-hairline rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2 mb-1">
-                    <span class="px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink">
-                      {badge}
-                    </span>
-                    <span class="text-xs text-muted font-mono">{formatBytes(item.size)}</span>
-                  </div>
-                  <a
-                    href={shareUrl}
-                    class="font-display font-semibold text-base text-ink hover:underline block truncate"
-                  >
-                    {item.filename} ({item.slug})
-                  </a>
-                  <p data-exp-label class="text-xs text-muted mt-0.5">
-                    {expLabel}
-                  </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    data-action="copy"
-                    data-url={shareUrl}
-                    class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
-                  >
-                    Copier le lien
-                  </button>
-                  <a
-                    href={shareUrl}
-                    class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
-                  >
-                    Aperçu
-                  </a>
-                  <button
-                    type="button"
-                    data-action="extend"
-                    data-id={item.id}
-                    class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
-                  >
-                    +24h
-                  </button>
-                  <button
-                    type="button"
-                    data-action="delete"
-                    data-id={item.id}
-                    class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-seal hover:border-seal transition-colors cursor-pointer"
-                  >
-                    Supprimer
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-    ) : (
-      <div id="deployments-list" class="space-y-3">
-        <div class="bg-surface border border-hairline rounded-xl p-8 text-center text-sm text-muted">
-          Chargement de vos partages...
-        </div>
-      </div>
-    )}
-  </section>
-
-  <script>
-    import { getRecentDeployments, type DeploymentRecord } from "../lib/storage";
-
-    const STORAGE_KEY = "afindrafindrao_recent_deployments";
-    const localListEl = document.getElementById("deployments-list");
-    const serverListEl = document.getElementById("server-deployments-list");
-
-    function saveAll(records: DeploymentRecord[]) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-    }
-
-    function formatBytesClient(bytes: number): string {
-      if (bytes < 1024) return `${bytes} o`;
-      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-      return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
-    }
-
-    function renderLocal() {
-      if (!localListEl) return;
-      const items = getRecentDeployments();
-
-      if (items.length === 0) {
-        localListEl.innerHTML = `
-          <div class="bg-surface border border-hairline rounded-xl p-8 text-center">
-            <p class="text-sm text-muted mb-4">Aucun partage récent sur cet appareil.</p>
-            <a href="/" class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold">
-              Envoyer un fichier
-            </a>
-          </div>
-        `;
-        return;
-      }
-
-      localListEl.innerHTML = items
-        .map((item, idx) => {
-          const expLabel = item.expiresAt
-            ? `Expire le ${new Date(item.expiresAt).toLocaleDateString("fr-FR")}`
+      ) : (
+        serverShares.map((item) => {
+          const shareUrl = item.is_zip_site ? `/s/${item.slug}/` : `/d/${item.id}`;
+          const expLabel = item.expires_at
+            ? `Expire le ${new Date(item.expires_at).toLocaleDateString("fr-FR")}`
             : "Sans expiration";
-          const badge = item.isProtected ? "Lien scellé" : "Lien public";
-          const targetId = item.id || item.slug;
-
-          return `
-            <div class="bg-surface border border-hairline rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          const badge = item.password_hash ? "Lien scellé" : "Lien public";
+          return (
+            <div
+              data-share-card={item.id}
+              class="bg-surface border border-hairline rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
               <div class="min-w-0">
                 <div class="flex items-center gap-2 mb-1">
-                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink">${badge}</span>
-                  <span class="text-xs text-muted font-mono">${formatBytesClient(item.size)}</span>
+                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink">
+                    {badge}
+                  </span>
+                  <span class="text-xs text-muted font-mono">{formatBytes(item.size)}</span>
                 </div>
-                <a href="${item.url}" class="font-display font-semibold text-base text-ink hover:underline block truncate">
-                  ${item.slug}
+                <a
+                  href={shareUrl}
+                  class="font-display font-semibold text-base text-ink hover:underline block truncate"
+                >
+                  {item.filename} ({item.slug})
                 </a>
-                <p class="text-xs text-muted mt-0.5">${expLabel}</p>
+                <p data-exp-label class="text-xs text-muted mt-0.5">
+                  {expLabel}
+                </p>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   data-action="copy"
-                  data-url="${item.url}"
-                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
+                  data-url={shareUrl}
+                  class="inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   Copier le lien
                 </button>
                 <a
-                  href="${item.url}"
-                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
+                  href={shareUrl}
+                  class="inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
                 >
                   Aperçu
                 </a>
                 <button
                   type="button"
                   data-action="extend"
-                  data-idx="${idx}"
-                  data-id="${targetId}"
-                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
+                  data-id={item.id}
+                  class="inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   +24h
                 </button>
                 <button
                   type="button"
                   data-action="delete"
-                  data-idx="${idx}"
-                  data-id="${targetId}"
-                  class="px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-seal hover:border-seal transition-colors cursor-pointer"
+                  data-id={item.id}
+                  class="inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-seal-hover hover:border-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   Supprimer
                 </button>
               </div>
             </div>
-          `;
+          );
         })
-        .join("");
+      )}
+    </div>
+  </section>
+
+  <script>
+    const serverListEl = document.getElementById("server-deployments-list");
+    const errorEl = document.getElementById("dashboard-error");
+
+    function showError(message: string) {
+      if (!errorEl) return;
+      errorEl.textContent = message;
+      errorEl.classList.remove("hidden");
     }
 
     serverListEl?.addEventListener("click", async (e) => {
       const btn = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
+      if (errorEl) errorEl.classList.add("hidden");
       const action = btn.dataset.action;
+      const prev = btn.textContent;
 
-      if (action === "copy") {
-        const rawUrl = btn.dataset.url || "";
-        const fullUrl = rawUrl.startsWith("http") ? rawUrl : `${window.location.origin}${rawUrl}`;
-        await navigator.clipboard.writeText(fullUrl);
-        const prev = btn.textContent;
-        btn.textContent = "Copié";
-        setTimeout(() => {
-          btn.textContent = prev;
-        }, 1500);
-        return;
-      }
+      btn.disabled = true;
+      try {
+        if (action === "copy") {
+          const rawUrl = btn.dataset.url || "";
+          const fullUrl = rawUrl.startsWith("http") ? rawUrl : `${window.location.origin}${rawUrl}`;
+          await navigator.clipboard.writeText(fullUrl);
+          btn.textContent = "Copié";
+          setTimeout(() => {
+            btn.textContent = prev;
+          }, 1500);
+          return;
+        }
 
-      const id = btn.dataset.id;
-      if (!id) return;
-      const card = btn.closest("[data-share-card]");
+        const id = btn.dataset.id;
+        if (!id) return;
+        const card = btn.closest("[data-share-card]");
 
-      if (action === "extend") {
-        const res = await fetch(`/api/deployments/${id}`, { method: "PATCH" });
-        if (res.ok) {
+        if (action === "extend") {
+          const res = await fetch(`/api/deployments/${id}`, { method: "PATCH" });
+          if (!res.ok) throw new Error("Échec de la prolongation du lien.");
           const data = (await res.json()) as { expiresAt?: string };
           const label = card?.querySelector("[data-exp-label]");
           if (data.expiresAt && label) {
             label.textContent = `Expire le ${new Date(data.expiresAt).toLocaleDateString("fr-FR")}`;
           }
-        }
-      } else if (action === "delete") {
-        const res = await fetch(`/api/deployments/${id}`, { method: "DELETE" });
-        if (res.ok || res.status === 404) {
-          card?.remove();
-        }
-      }
-    });
-
-    localListEl?.addEventListener("click", async (e) => {
-      const btn = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
-      if (!btn) return;
-      const action = btn.dataset.action;
-
-      if (action === "copy") {
-        const url = btn.dataset.url || "";
-        await navigator.clipboard.writeText(url);
-        const prev = btn.textContent;
-        btn.textContent = "Copié";
-        setTimeout(() => {
-          btn.textContent = prev;
-        }, 1500);
-        return;
-      }
-
-      const idx = Number(btn.dataset.idx);
-      const items = getRecentDeployments();
-      const item = items[idx];
-      if (!item) return;
-
-      const targetId = item.id || item.slug;
-      const headers: Record<string, string> = {};
-      if (item.manageToken) {
-        headers["Authorization"] = `Bearer ${item.manageToken}`;
-      }
-
-      if (action === "extend") {
-        const res = await fetch(`/api/deployments/${targetId}`, { method: "PATCH", headers });
-        if (res.ok) {
-          const data = (await res.json()) as { expiresAt?: string };
-          if (data.expiresAt) {
-            item.expiresAt = data.expiresAt;
-            saveAll(items);
-            renderLocal();
+        } else if (action === "delete") {
+          const res = await fetch(`/api/deployments/${id}`, { method: "DELETE" });
+          if (res.ok || res.status === 404) {
+            card?.remove();
+          } else {
+            throw new Error("Échec de la suppression du lien.");
           }
         }
-      } else if (action === "delete") {
-        const res = await fetch(`/api/deployments/${targetId}`, { method: "DELETE", headers });
-        if (res.ok || res.status === 404) {
-          items.splice(idx, 1);
-          saveAll(items);
-          renderLocal();
-        }
+      } catch {
+        showError("Une erreur est survenue. Veuillez réessayer.");
+      } finally {
+        btn.disabled = false;
+        if (action !== "copy") btn.textContent = prev;
       }
     });
-
-    if (localListEl) {
-      renderLocal();
-    }
   </script>
 </BaseLayout>

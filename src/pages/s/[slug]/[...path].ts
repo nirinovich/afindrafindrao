@@ -3,9 +3,11 @@ import { getCfEnv } from '../../../lib/cf-env';
 import { verifyUnlockCookie } from '../../../lib/security';
 import {
   getShareByIdOrSlug,
+  incrementShareViews,
   inferContentType,
   isSandboxableType,
-  isShareExpired,
+  normalizeEntryPath,
+  purgeIfExpired,
   SANDBOX_CSP,
 } from '../../../lib/shares';
 
@@ -24,7 +26,7 @@ export const GET: APIRoute = async ({ params, request, redirect }) => {
       return new Response('Site introuvable.', { status: 404 });
     }
 
-    if (isShareExpired(share)) {
+    if (await purgeIfExpired(env, share)) {
       return new Response('Ce partage a expiré.', { status: 410 });
     }
 
@@ -40,7 +42,11 @@ export const GET: APIRoute = async ({ params, request, redirect }) => {
     }
 
     const rawPath = params.path ? params.path.replace(/^\/+/, '') : '';
-    const targetPath = rawPath === '' || rawPath.endsWith('/') ? `${rawPath}index.html` : rawPath;
+    const wanted = rawPath === '' || rawPath.endsWith('/') ? `${rawPath}index.html` : rawPath;
+    const targetPath = normalizeEntryPath(wanted);
+    if (!targetPath) {
+      return new Response('Ressource introuvable.', { status: 404 });
+    }
     const obj = await env.SHARES_BUCKET.get(`shares/${share.id}/site/${targetPath}`);
 
     if (!obj) {
@@ -57,6 +63,7 @@ export const GET: APIRoute = async ({ params, request, redirect }) => {
       headers['Content-Security-Policy'] = SANDBOX_CSP;
     }
 
+    await incrementShareViews(env, share.id);
     return new Response(obj.body as BodyInit, { status: 200, headers });
   } catch (err) {
     console.error('Static site serve error:', err);

@@ -1,15 +1,15 @@
-import { describe, it, expect } from 'vitest';
-import type { APIContext } from 'astro';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { POST } from '../src/pages/api/deploy';
 import { sanitizeSlug, generateRandomSlug } from '../src/lib/slug';
+import { setTestCfEnv } from '../src/lib/cf-env';
+import { createMockCfEnvHandle } from './helpers/mock-cf-env';
 
-function createMockAstroContext(formData: FormData): APIContext {
+function createMockAstroContext(formData: FormData): any {
   const request = new Request('http://localhost:4321/api/deploy', {
     method: 'POST',
     body: formData,
   });
-
   return {
     request,
     params: {},
@@ -22,10 +22,17 @@ function createMockAstroContext(formData: FormData): APIContext {
     cookies: {} as any,
     redirect: (() => {}) as any,
     rewrite: (() => {}) as any,
-  } as unknown as APIContext;
+  };
 }
 
 describe('POST /api/deploy (HTTP Seam)', () => {
+  beforeEach(() => {
+    setTestCfEnv(createMockCfEnvHandle().env);
+  });
+  afterEach(() => {
+    setTestCfEnv(null);
+  });
+
   it('accepts a single .html file and returns deployment details', async () => {
     const formData = new FormData();
     const htmlContent = '<!DOCTYPE html><html><body><h1>Hello World</h1></body></html>';
@@ -73,6 +80,7 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     const expiryTime = new Date(data.expiresAt).getTime();
     const expectedApprox = before + 24 * 60 * 60 * 1000;
     expect(Math.abs(expiryTime - expectedApprox)).toBeLessThan(5000);
+    void after;
   });
 
   it('returns expiresAt as null when expiresIn is never', async () => {
@@ -163,17 +171,34 @@ describe('POST /api/deploy (HTTP Seam)', () => {
     expect(data.code).toBe('MISSING_INDEX_HTML');
   });
 
-  it('rejects unsupported files with 400', async () => {
+  it('accepts general binary files as downloads (no allowlist rejection)', async () => {
+    // Policy: any non-html/pdf/zip file is stored as a general file and
+    // served as a download; the client MIME type is never trusted.
     const file = new File(['test'], 'program.exe', { type: 'application/octet-stream' });
     const formData = new FormData();
     formData.append('file', file);
 
     const response = await POST(createMockAstroContext(formData));
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
     const data = await response.json();
-    expect(data.success).toBe(false);
-    expect(data.code).toBe('UNSUPPORTED_FORMAT');
+    expect(data.success).toBe(true);
+  });
+
+  it('returns 409 (not 500) when a custom slug is already taken', async () => {
+    const first = new FormData();
+    first.append('file', new File(['<h1>One</h1>'], 'index.html', { type: 'text/html' }));
+    first.append('slug', 'taken-slug');
+    const firstRes = await POST(createMockAstroContext(first));
+    expect(firstRes.status).toBe(200);
+
+    const second = new FormData();
+    second.append('file', new File(['<h1>Two</h1>'], 'index.html', { type: 'text/html' }));
+    second.append('slug', 'taken-slug');
+    const secondRes = await POST(createMockAstroContext(second));
+    expect(secondRes.status).toBe(409);
+    const data = await secondRes.json();
+    expect(data.code).toBe('SLUG_TAKEN');
   });
 
   describe('slug utilities', () => {

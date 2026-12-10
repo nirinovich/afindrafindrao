@@ -1,126 +1,113 @@
-import { describe, it, expect, vi } from 'vitest';
-import type { APIContext } from 'astro';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { GET } from '../src/pages/api/preview/[id]';
+import { POST as deployPost } from '../src/pages/api/deploy';
+import { setTestCfEnv } from '../src/lib/cf-env';
+import { createMockCfEnvHandle, type MockCfEnvHandle } from './helpers/mock-cf-env';
 
-function createMockAstroContext(id?: string, localsEnv?: any): APIContext {
+let handle: MockCfEnvHandle;
+
+function ctx(id?: string): any {
   const url = new URL(`http://localhost:4321/api/preview/${id || ''}`);
-  const request = new Request(url, { method: 'GET' });
-
   return {
-    request,
+    request: new Request(url, { method: 'GET' }),
     params: { id },
     props: {},
     site: undefined,
     generator: '',
     url,
     clientAddress: '127.0.0.1',
-    locals: {
-      backendApi: localsEnv?.BACKEND_API,
-    } as any,
+    locals: {} as any,
     cookies: {} as any,
     redirect: (() => {}) as any,
     rewrite: (() => {}) as any,
-  } as unknown as APIContext;
+  };
 }
 
-describe('GET /api/preview/[id] (Preview Stream Proxy Seam)', () => {
+async function deploy(file: File): Promise<any> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await deployPost({
+    request: new Request('http://localhost/api/deploy', { method: 'POST', body: form }),
+    url: new URL('http://localhost/api/deploy'),
+  } as any);
+  expect(res.status).toBe(200);
+  return res.json();
+}
+
+describe('GET /api/preview/[id] (D1/R2 seam)', () => {
+  beforeEach(() => {
+    handle = createMockCfEnvHandle();
+    setTestCfEnv(handle.env);
+  });
+  afterEach(() => {
+    setTestCfEnv(null);
+  });
+
   it('returns 400 if id parameter is missing', async () => {
-    const context = createMockAstroContext(undefined);
-    const response = await GET(context);
+    const response = await GET(ctx(undefined));
     expect(response.status).toBe(400);
   });
 
-  it('proxies upstream asset with Content-Disposition inline', async () => {
-    const mockPdfContent = '%PDF-1.4 mock pdf content';
-    const mockBackendApi = {
-      fetch: vi.fn().mockResolvedValue(
-        new Response(mockPdfContent, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/octet-stream',
-            'Content-Disposition': 'attachment; filename="document.pdf"',
-          },
-        })
-      ),
-    };
-
-    const context = createMockAstroContext('test123pdf', { BACKEND_API: mockBackendApi });
-    const response = await GET(context);
-
+  it('serves a PDF inline with the extension-derived content type', async () => {
+    const deployed = await deploy(
+      new File(['%PDF-1.4 mock pdf content'], 'document.pdf', { type: 'application/octet-stream' })
+    );
+    const response = await GET(ctx(deployed.id));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Disposition')).toBe('inline');
     expect(response.headers.get('Content-Type')).toBe('application/pdf');
-    const text = await response.text();
-    expect(text).toBe(mockPdfContent);
+    expect(await response.text()).toBe('%PDF-1.4 mock pdf content');
   });
 
-  it('sets Content-Type text/html for html assets', async () => {
-    const mockHtmlContent = '<!DOCTYPE html><html><body>Preview</body></html>';
-    const mockBackendApi = {
-      fetch: vi.fn().mockResolvedValue(
-        new Response(mockHtmlContent, {
-          status: 200,
-          headers: {
-            'Content-Disposition': 'attachment; filename="index.html"',
-          },
-        })
-      ),
-    };
-
-    const context = createMockAstroContext('test123html', { BACKEND_API: mockBackendApi });
-    const response = await GET(context);
-
+  it('sets Content-Type text/html and sandbox CSP for html assets', async () => {
+    const deployed = await deploy(
+      new File(['<!DOCTYPE html><html><body>Preview</body></html>'], 'index.html', { type: 'text/html' })
+    );
+    const response = await GET(ctx(deployed.id));
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Disposition')).toBe('inline');
     expect(response.headers.get('Content-Type')).toContain('text/html');
+    const csp = response.headers.get('Content-Security-Policy');
+    expect(csp).toContain('sandbox allow-scripts');
+    expect(csp).not.toContain('allow-same-origin');
   });
 
-  it('forwards 404 or 410 when asset is not found or expired', async () => {
-    const mockBackendApi = {
-      fetch: vi.fn().mockResolvedValue(
-        new Response('Lien invalide ou fichier expire.', {
-          status: 404,
-        })
-      ),
-    };
-
-    const context = createMockAstroContext('missing123', { BACKEND_API: mockBackendApi });
-    const response = await GET(context);
-
+  it('returns 404 for an unknown id', async () => {
+    const response = await GET(ctx('missing123'));
     expect(response.status).toBe(404);
   });
 
-  it('does not access Astro.locals.runtime.env when runtime throws Astro v6 removal error', async () => {
-    const mockPdfContent = '%PDF-1.4 mock pdf content';
-    const mockBackendApi = {
-      fetch: vi.fn().mockResolvedValue(
-        new Response(mockPdfContent, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/pdf',
-            'Content-Disposition': 'attachment; filename="doc.pdf"',
-          },
-        })
-      ),
-    };
+  it('returns 410 and purges an expired share', async () => {
+    const deployed = await deploy(
+      new File(['old'], 'old.pdf', { type: 'application/pdf' })
+    );
+    const row = handle.rows.get(deployed.id)!;
+    row.expires_at = new Date(Date.now() - 1000).toISOString();
 
-    const throwingContext = {
-      request: new Request('http://localhost:4321/api/preview/test-cf'),
-      params: { id: 'test-cf' },
-      locals: {
-        backendApi: mockBackendApi,
-        get runtime() {
-          return {
-            get env() {
-              throw new Error("Astro.locals.runtime.env has been removed in Astro v6. Use 'import { env } from \"cloudflare:workers\"' instead.");
-            },
-          };
-        },
-      },
-    } as unknown as APIContext;
+    const response = await GET(ctx(deployed.id));
+    expect(response.status).toBe(410);
+    expect(await response.text()).toContain('Ce partage a expiré.');
+    // Lazy purge: row and R2 objects are gone after the expired access.
+    expect(handle.rows.has(deployed.id)).toBe(false);
+    expect(Array.from(handle.bucket.keys()).some((k) => k.startsWith(`shares/${deployed.id}/`))).toBe(false);
+  });
 
-    const response = await GET(throwingContext);
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe(mockPdfContent);
+  it('treats an unparsable expiry date as expired (fail closed)', async () => {
+    const deployed = await deploy(
+      new File(['old'], 'old.pdf', { type: 'application/pdf' })
+    );
+    handle.rows.get(deployed.id)!.expires_at = 'not-a-date';
+
+    const response = await GET(ctx(deployed.id));
+    expect(response.status).toBe(410);
+  });
+
+  it('increments views on a successful preview', async () => {
+    const deployed = await deploy(
+      new File(['%PDF'], 'doc.pdf', { type: 'application/pdf' })
+    );
+    await GET(ctx(deployed.id));
+    await GET(ctx(deployed.id));
+    expect(handle.rows.get(deployed.id)!.views).toBe(2);
   });
 });

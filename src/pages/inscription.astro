@@ -24,7 +24,8 @@ export const prerender = false;
             required
             autocomplete="email"
             placeholder="vous@exemple.com"
-            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink"
+            aria-describedby="register-error"
+            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:border-ink"
           />
         </div>
 
@@ -40,15 +41,17 @@ export const prerender = false;
             minlength="8"
             autocomplete="new-password"
             placeholder="••••••••"
-            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:outline-none focus:border-ink"
+            aria-describedby="register-error"
+            class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:border-ink"
           />
         </div>
 
-        <p id="register-error" class="text-xs text-seal hidden"></p>
+        <p id="register-error" role="alert" class="text-sm text-seal-hover hidden"></p>
 
         <button
+          id="register-submit"
           type="submit"
-          class="w-full px-4 py-2.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+          class="w-full min-h-11 px-4 py-2.5 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           Créer mon compte
         </button>
@@ -56,7 +59,7 @@ export const prerender = false;
 
       <p class="text-xs text-muted text-center mt-6">
         Déjà inscrit ?
-        <a href="/connexion" class="font-medium text-seal hover:underline">Se connecter</a>
+        <a href="/connexion" class="font-medium text-seal-hover hover:underline">Se connecter</a>
       </p>
     </div>
   </section>
@@ -64,25 +67,50 @@ export const prerender = false;
   <script>
     const form = document.getElementById("register-form") as HTMLFormElement | null;
     const errorEl = document.getElementById("register-error");
+    const submitBtn = document.getElementById("register-submit") as HTMLButtonElement | null;
+    const emailInput = document.getElementById("email") as HTMLInputElement | null;
+    const passwordInput = document.getElementById("password") as HTMLInputElement | null;
 
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (errorEl) errorEl.classList.add("hidden");
-      const formData = new FormData(form);
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: formData.get("email"),
-          password: formData.get("password"),
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-      if (res.ok && data.success) {
-        window.location.href = "/dashboard";
-      } else if (errorEl) {
-        errorEl.textContent = data.error || "Impossible de créer le compte.";
-        errorEl.classList.remove("hidden");
+      emailInput?.removeAttribute("aria-invalid");
+      passwordInput?.removeAttribute("aria-invalid");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute("aria-busy", "true");
+      }
+      try {
+        const formData = new FormData(form);
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: formData.get("email"),
+            password: formData.get("password"),
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+        if (res.ok && data.success) {
+          window.location.href = "/dashboard";
+          return;
+        }
+        if (errorEl) {
+          errorEl.textContent = data.error || "Impossible de créer le compte.";
+          errorEl.classList.remove("hidden");
+        }
+        emailInput?.setAttribute("aria-invalid", "true");
+        passwordInput?.setAttribute("aria-invalid", "true");
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = "Erreur de connexion. Veuillez réessayer.";
+          errorEl.classList.remove("hidden");
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.removeAttribute("aria-busy");
+        }
       }
     });
   </script>

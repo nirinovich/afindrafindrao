@@ -3,8 +3,9 @@ import { getCfEnv } from '../../../lib/cf-env';
 import { verifyUnlockCookie } from '../../../lib/security';
 import {
   getShareByIdOrSlug,
+  incrementShareViews,
   isSandboxableType,
-  isShareExpired,
+  purgeIfExpired,
   SANDBOX_CSP,
 } from '../../../lib/shares';
 
@@ -23,7 +24,7 @@ export const GET: APIRoute = async ({ params, request }) => {
       return new Response('Partage introuvable.', { status: 404 });
     }
 
-    if (isShareExpired(share)) {
+    if (await purgeIfExpired(env, share)) {
       return new Response('Ce partage a expiré.', { status: 410 });
     }
 
@@ -60,6 +61,7 @@ export const GET: APIRoute = async ({ params, request }) => {
       headers['Content-Security-Policy'] = SANDBOX_CSP;
     }
 
+    await incrementShareViews(env, share.id);
     return new Response(obj.body as BodyInit, { status: 200, headers });
   } catch (err) {
     console.error('Preview error:', err);

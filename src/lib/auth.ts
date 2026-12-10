@@ -32,7 +32,7 @@ export async function createSession(
     .run();
 
   const maxAge = Math.floor(SESSION_TTL_MS / 1000);
-  const cookieHeader = `${SESSION_COOKIE_NAME}=${rawToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  const cookieHeader = `${SESSION_COOKIE_NAME}=${rawToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
   return { rawToken, cookieHeader };
 }
 
@@ -43,7 +43,7 @@ export async function deleteSession(db: CfEnv['DB'], cookieHeader: string | null
     const tokenHash = await hashToken(rawToken);
     await db.prepare('DELETE FROM sessions WHERE id = ?').bind(tokenHash).run();
   }
-  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
 
 export async function getCurrentUser(

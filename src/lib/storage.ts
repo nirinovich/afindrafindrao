@@ -47,5 +47,7 @@ export function clearRecentDeployments(): void {
 
 export function isDeploymentExpired(record: DeploymentRecord): boolean {
   if (!record.expiresAt) return false;
-  return new Date(record.expiresAt).getTime() <= Date.now();
+  const ts = new Date(record.expiresAt).getTime();
+  // Fail closed: an unparsable date counts as expired.
+  return !Number.isFinite(ts) || ts <= Date.now();
 }

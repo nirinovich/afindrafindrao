@@ -35,60 +35,98 @@ if (user === undefined) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/logos/logo-1-sealed-link.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body class="min-h-screen flex flex-col bg-paper text-ink overflow-x-clip">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-ink focus:text-white focus:text-sm"
+    >
+      Aller au contenu
+    </a>
     <header class="border-b border-hairline bg-paper/95 backdrop-blur-md sticky top-0 z-30">
       <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
-        <a href="/" class="flex items-center gap-2 shrink-0">
-          <span
-            class="w-7 h-7 rounded-md bg-seal text-white flex items-center justify-center font-display font-bold text-sm tracking-tight"
-            aria-hidden="true"
-          >
-            A
-          </span>
+        <a href="/" class="flex items-center gap-2.5 shrink-0">
+          <img
+            src="/logos/logo-1-sealed-link.svg"
+            alt="Afindrafindrao"
+            class="w-7 h-7 border border-hairline"
+          />
           <span class="font-display font-bold text-base sm:text-lg tracking-tight text-ink">
             Afindrafindrao
           </span>
         </a>
 
-        <nav class="flex items-center gap-1 sm:gap-2.5 shrink-0" aria-label="Navigation principale">
+        <nav class="hidden md:flex flex-1 items-center justify-center gap-1" aria-label="Navigation principale">
+          <a
+            href="/"
+            aria-current={activeNav === "home" ? "page" : undefined}
+            class="inline-flex min-h-11 items-center px-3 py-1.5 text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 active:scale-[0.97] transition-[color,background-color,transform] duration-150 ease-out"
+          >
+            Accueil
+          </a>
+          <a
+            href="/#deposer"
+            class="inline-flex min-h-11 items-center px-3 py-1.5 text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 active:scale-[0.97] transition-[color,background-color,transform] duration-150 ease-out"
+          >
+            Créer un lien
+          </a>
+          <a
+            href="/#fonctionnalites"
+            class="inline-flex min-h-11 items-center px-3 py-1.5 text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 active:scale-[0.97] transition-[color,background-color,transform] duration-150 ease-out"
+          >
+            Fonctionnalités
+          </a>
           <a
             href="/#tarifs"
-            class="hidden md:inline-block px-3 py-1.5 rounded-md text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 transition-colors"
+            class="inline-flex min-h-11 items-center px-3 py-1.5 text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 active:scale-[0.97] transition-[color,background-color,transform] duration-150 ease-out"
           >
             Tarifs
           </a>
           <a
-            href="/dashboard"
-            class:list={[
-              "px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
-              activeNav === "dashboard"
-                ? "bg-subtle text-ink"
-                : "text-muted hover:text-ink hover:bg-subtle/60",
-            ]}
+            href="/#faq"
+            class="inline-flex min-h-11 items-center px-3 py-1.5 text-sm font-medium text-muted hover:text-ink hover:bg-subtle/60 active:scale-[0.97] transition-[color,background-color,transform] duration-150 ease-out"
           >
-            Tableau de bord
+            FAQ
           </a>
+        </nav>
+
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
           {user ? (
-            <button
-              id="logout-btn"
-              type="button"
-              class="px-2.5 sm:px-3 py-1.5 rounded-md border border-hairline bg-surface text-xs sm:text-sm font-medium text-ink hover:border-ink transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Déconnexion
-            </button>
+            <>
+              <a
+                href="/dashboard"
+                aria-current={activeNav === "dashboard" ? "page" : undefined}
+                class:list={[
+                  "inline-flex min-h-11 items-center px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
+                  activeNav === "dashboard"
+                    ? "bg-subtle text-ink"
+                    : "text-muted hover:text-ink hover:bg-subtle/60",
+                ]}
+              >
+                Tableau de bord
+              </a>
+              <button
+                id="logout-btn"
+                type="button"
+                class="inline-flex min-h-11 items-center px-3 py-1.5 border border-hairline bg-surface text-xs sm:text-sm font-medium text-ink hover:border-ink transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Déconnexion
+              </button>
+            </>
           ) : (
             <>
               <a
                 href="/connexion"
+                aria-current={activeNav === "login" ? "page" : undefined}
                 class:list={[
-                  "px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
+                  "inline-flex min-h-11 items-center px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap",
                   activeNav === "login"
                     ? "bg-subtle text-ink"
                     : "text-muted hover:text-ink hover:bg-subtle/60",
@@ -98,44 +136,90 @@ if (user === undefined) {
               </a>
               <a
                 href="/inscription"
-                class="hidden sm:inline-flex px-3.5 py-1.5 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity whitespace-nowrap"
+                aria-current={activeNav === "register" ? "page" : undefined}
+                class="inline-flex min-h-11 items-center px-2.5 sm:px-3.5 py-1.5 bg-seal-hover text-white text-xs sm:text-sm font-semibold hover:bg-seal transition-colors whitespace-nowrap"
               >
                 Créer un compte
               </a>
             </>
           )}
-        </nav>
+          <button
+            id="mobile-nav-btn"
+            type="button"
+            class="md:hidden inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 border border-hairline bg-surface text-sm font-medium text-ink cursor-pointer"
+            aria-expanded="false"
+            aria-controls="mobile-nav"
+            aria-label="Menu de navigation"
+          >
+            ☰
+          </button>
+        </div>
       </div>
+      <nav id="mobile-nav" class="hidden md:hidden border-t border-hairline bg-paper px-4 py-2" aria-label="Navigation mobile">
+        <a href="/" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">Accueil</a>
+        <a href="/#deposer" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">Créer un lien</a>
+        <a href="/#fonctionnalites" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">Fonctionnalités</a>
+        <a href="/#tarifs" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">Tarifs</a>
+        <a href="/#faq" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">FAQ</a>
+        {user && (
+          <a href="/dashboard" class="flex min-h-11 items-center px-2 text-sm font-medium text-ink">Tableau de bord</a>
+        )}
+      </nav>
     </header>
 
-    <main class="flex-1">
+    <main id="main" tabindex="-1" class="flex-1">
       <slot />
     </main>
 
-    <footer class="border-t border-hairline bg-paper py-12 mt-16">
-      <div class="max-w-6xl mx-auto px-4 sm:px-8 grid grid-cols-1 sm:grid-cols-4 gap-8 text-sm">
-        <div class="sm:col-span-2 space-y-2">
-          <p class="font-display font-bold text-ink">Afindrafindrao</p>
+    <footer class="border-t border-hairline bg-surface">
+      <div class="max-w-6xl mx-auto px-4 sm:px-8 py-12 grid grid-cols-1 sm:grid-cols-12 gap-8 text-sm">
+        <div class="sm:col-span-6 space-y-4">
+          <a href="/" class="inline-flex items-center gap-2.5">
+            <img
+              src="/logos/logo-1-sealed-link.svg"
+              alt="Afindrafindrao"
+              class="w-7 h-7 border border-hairline"
+            />
+            <span class="font-display font-bold text-base text-ink">Afindrafindrao</span>
+          </a>
           <p class="text-xs text-muted max-w-sm leading-relaxed">
-            Plateforme de partage éphémère pour prototypes web, documents confidentiels et fichiers temporaires sur Cloudflare R2 et D1.
+            Plateforme de partage éphémère pour prototypes web, documents confidentiels et fichiers temporaires sur Afindrafindrao.
           </p>
+          <div class="pt-1">
+            <a
+              href="/#deposer"
+              class="inline-flex items-center px-3.5 py-2 border border-hairline bg-paper text-xs font-semibold text-ink hover:border-ink transition-colors"
+            >
+              Créer un lien
+            </a>
+          </div>
         </div>
-        <div class="space-y-2">
+
+        <div class="sm:col-span-3 space-y-2.5">
           <p class="font-display font-semibold text-xs text-ink">Produit</p>
-          <ul class="space-y-1.5 text-xs text-muted">
-            <li><a href="/#deposer" class="hover:text-ink">Déposer un fichier</a></li>
-            <li><a href="/#fonctionnalites" class="hover:text-ink">Fonctionnalités</a></li>
-            <li><a href="/#tarifs" class="hover:text-ink">Tarifs</a></li>
-            <li><a href="/#faq" class="hover:text-ink">Questions fréquentes</a></li>
+          <ul class="space-y-2 text-xs text-muted">
+            <li><a href="/#deposer" class="hover:text-ink transition-colors">Créer un lien</a></li>
+            <li><a href="/#fonctionnalites" class="hover:text-ink transition-colors">Fonctionnalités</a></li>
+            <li><a href="/#tarifs" class="hover:text-ink transition-colors">Tarifs</a></li>
+            <li><a href="/#faq" class="hover:text-ink transition-colors">Questions fréquentes</a></li>
           </ul>
         </div>
-        <div class="space-y-2">
+
+        <div class="sm:col-span-3 space-y-2.5">
           <p class="font-display font-semibold text-xs text-ink">Compte</p>
-          <ul class="space-y-1.5 text-xs text-muted">
-            <li><a href="/dashboard" class="hover:text-ink">Tableau de bord</a></li>
-            <li><a href="/connexion" class="hover:text-ink">Connexion</a></li>
-            <li><a href="/inscription" class="hover:text-ink">Créer un compte</a></li>
+          <ul class="space-y-2 text-xs text-muted">
+            <li><a href="/dashboard" class="hover:text-ink transition-colors">Tableau de bord</a></li>
+            <li><a href="/connexion" class="hover:text-ink transition-colors">Connexion</a></li>
+            <li><a href="/inscription" class="hover:text-ink transition-colors">Créer un compte</a></li>
           </ul>
+        </div>
+      </div>
+
+      <div class="border-t border-hairline bg-surface">
+        <div class="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>© 2026 Afindrafindrao</span>
+          <span class="hidden md:inline font-mono">Composé en Bricolage, Source Sans 3 &amp; JetBrains Mono</span>
+          <span>Liens scellés et éphémères</span>
         </div>
       </div>
     </footer>
@@ -145,6 +229,14 @@ if (user === undefined) {
       logoutBtn?.addEventListener("click", async () => {
         await fetch("/api/auth/logout", { method: "POST" });
         window.location.href = "/";
+      });
+
+      const mobileNavBtn = document.getElementById("mobile-nav-btn");
+      const mobileNav = document.getElementById("mobile-nav");
+      mobileNavBtn?.addEventListener("click", () => {
+        const open = mobileNav?.classList.toggle("hidden") === false;
+        mobileNavBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        mobileNavBtn.textContent = open ? "✕" : "☰";
       });
     </script>
   </body>

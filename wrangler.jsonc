@@ -1,4 +1,7 @@
 {
+  // REQUIRED SECRET (not committed): run `wrangler secret put SESSION_SECRET`
+  // before deploying. Unlock cookies fail closed when it is unset.
+  // Migrations: `wrangler d1 migrations apply afindrafindrao-db --remote`
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "afindrafindrao",
   "main": "@astrojs/cloudflare/entrypoints/server",
@@ -17,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "afindrafindrao-db",
-      "database_id": "d727805d-f812-42d8-9f73-d32bf967ed75"
+      "database_id": "fe072fa2-3504-48cd-8ae4-b2bc8d1dd280"
     }
   ],
   "assets": {

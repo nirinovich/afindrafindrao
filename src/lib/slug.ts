@@ -11,10 +11,20 @@ const NOUNS = [
   'sail', 'shadow', 'summit', 'tide', 'trail', 'valley', 'voyage', 'wave',
 ];
 
+function randomInt(maxExclusive: number): number {
+  // Rejection sampling over crypto.getRandomValues to avoid modulo bias.
+  const max = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+  const buf = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buf);
+  } while (buf[0] >= max);
+  return buf[0] % maxExclusive;
+}
+
 export function generateRandomSlug(): string {
-  const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
-  const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
-  const num = Math.floor(10 + Math.random() * 90);
+  const adj = ADJECTIVES[randomInt(ADJECTIVES.length)];
+  const noun = NOUNS[randomInt(NOUNS.length)];
+  const num = 10 + randomInt(90);
   return `${adj}-${noun}-${num}`;
 }
 

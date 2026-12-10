@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",
+    "@lucide/astro": "^1.89.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.13",
     "fflate": "^0.8.2",

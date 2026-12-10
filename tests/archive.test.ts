@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
-import { processUploadFile } from '../src/lib/archive';
+import { processUploadFile, MAX_ZIP_ENTRIES } from '../src/lib/archive';
 
 describe('processUploadFile (Archive Normalization Seam)', () => {
   it('processes a single HTML file directly', async () => {
@@ -82,11 +82,62 @@ describe('processUploadFile (Archive Normalization Seam)', () => {
     expect(result.errorCode).toBe('FILE_TOO_LARGE');
   });
 
-  it('rejects unsupported file formats', async () => {
+  it('accepts general files (downloadables) regardless of client MIME type', async () => {
+    // Policy: no allowlist — unknown types are stored and served as
+    // downloads with an extension-derived (or octet-stream) content type.
     const file = new File(['binary'], 'app.exe', { type: 'application/x-msdownload' });
 
     const result = await processUploadFile(file);
+    expect(result.isValid).toBe(true);
+    expect(result.fileCount).toBe(1);
+  });
+
+  it('rejects zip entries with path traversal', async () => {
+    const zipped = zipSync({
+      'index.html': strToU8('<h1>Home</h1>'),
+      '../evil.txt': strToU8('evil'),
+    });
+    const file = new File([zipped], 'evil.zip', { type: 'application/zip' });
+
+    const result = await processUploadFile(file);
     expect(result.isValid).toBe(false);
-    expect(result.errorCode).toBe('UNSUPPORTED_FORMAT');
+    expect(result.errorCode).toBe('INVALID_PATH');
+  });
+
+  it('rejects zip entries with backslash traversal', async () => {
+    const zipped = zipSync({
+      'index.html': strToU8('<h1>Home</h1>'),
+      '..\\evil.txt': strToU8('evil'),
+    });
+    const file = new File([zipped], 'evil.zip', { type: 'application/zip' });
+
+    const result = await processUploadFile(file);
+    expect(result.isValid).toBe(false);
+    expect(result.errorCode).toBe('INVALID_PATH');
+  });
+
+  it('canonicalizes an uppercase INDEX.HTML entry to index.html', async () => {
+    const zipped = zipSync({
+      'INDEX.HTML': strToU8('<h1>Upper</h1>'),
+    });
+    const file = new File([zipped], 'upper.zip', { type: 'application/zip' });
+
+    const result = await processUploadFile(file);
+    expect(result.isValid).toBe(true);
+    expect(result.hasIndexHtml).toBe(true);
+    expect(result.files).toHaveProperty('index.html');
+  });
+
+  it('rejects archives with too many entries (zip-bomb guard)', async () => {
+    const entries: Record<string, Uint8Array> = { 'index.html': strToU8('<h1>Home</h1>') };
+    for (let i = 0; i < MAX_ZIP_ENTRIES + 5; i++) {
+      entries[`f${i}.txt`] = strToU8('x');
+    }
+    const zipped = zipSync(entries);
+    const file = new File([zipped], 'many.zip', { type: 'application/zip' });
+
+    const result = await processUploadFile(file);
+    expect(result.isValid).toBe(false);
+    expect(result.errorCode).toBe('TOO_MANY_FILES');
   });
 });

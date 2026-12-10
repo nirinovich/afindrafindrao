@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getCfEnv, type ShareRecord } from '../../../lib/cf-env';
 import { getCurrentUser } from '../../../lib/auth';
-import { hashToken } from '../../../lib/security';
+import { hashToken, timingSafeEqual } from '../../../lib/security';
 import { getShareByIdOrSlug, purgeShareAssets } from '../../../lib/shares';
 
 export const prerender = false;
@@ -21,7 +21,7 @@ async function authorizeManage(
   share: ShareRecord
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const user = await getCurrentUser(request, env.DB);
-  if (user && share.user_id && share.user_id === user.id) {
+  if (user && share.user_id && timingSafeEqual(share.user_id, user.id)) {
     return { ok: true };
   }
 
@@ -31,7 +31,7 @@ async function authorizeManage(
   }
 
   const tokenHash = await hashToken(token);
-  if (tokenHash !== share.manage_token_hash) {
+  if (!timingSafeEqual(tokenHash, share.manage_token_hash)) {
     return { ok: false, status: 403, error: 'Jeton de gestion invalide.' };
   }
 
@@ -65,7 +65,10 @@ export const PATCH: APIRoute = async ({ params, request }) => {
       });
     }
 
-    const baseTime = share.expires_at ? Math.max(Date.now(), Date.parse(share.expires_at)) : Date.now();
+    const parsedExpiry = share.expires_at ? Date.parse(share.expires_at) : NaN;
+    const baseTime = Number.isFinite(parsedExpiry)
+      ? Math.max(Date.now(), parsedExpiry)
+      : Date.now();
     const nextExpiresAt = new Date(baseTime + 24 * 60 * 60 * 1000).toISOString();
 
     await env.DB.prepare('UPDATE shares SET expires_at = ? WHERE id = ?')

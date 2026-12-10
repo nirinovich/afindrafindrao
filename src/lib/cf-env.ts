@@ -32,7 +32,11 @@ export interface CfEnv {
     put(key: string, value: ArrayBuffer | Uint8Array | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
     get(key: string): Promise<{ body: ReadableStream | Uint8Array; arrayBuffer(): Promise<ArrayBuffer>; httpMetadata?: { contentType?: string } } | null>;
     delete(keys: string | string[]): Promise<void>;
-    list(options?: { prefix?: string }): Promise<{ objects: Array<{ key: string }> }>;
+    list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
+      objects: Array<{ key: string }>;
+      truncated?: boolean;
+      cursor?: string;
+    }>;
   };
   DB: {
     prepare(query: string): {
@@ -43,6 +47,11 @@ export interface CfEnv {
       };
     };
   };
+  /**
+   * REQUIRED in production: HMAC secret for unlock cookies.
+   * Provision with `wrangler secret put SESSION_SECRET`; locally copy
+   * .dev.vars.example to .dev.vars. Code must fail closed when absent.
+   */
   SESSION_SECRET?: string;
 }
 

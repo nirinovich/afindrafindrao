@@ -3,9 +3,11 @@ import { getCfEnv } from '../../../lib/cf-env';
 import {
   createUnlockCookieValue,
   getUnlockCookieName,
+  MAX_PASSWORD_LENGTH,
   verifyPassword,
 } from '../../../lib/security';
-import { getShareByIdOrSlug, isShareExpired } from '../../../lib/shares';
+import { getShareByIdOrSlug, purgeIfExpired } from '../../../lib/shares';
+import { checkRateLimit, clientIp, rateLimitedResponse, RATE_LIMITS } from '../../../lib/rate-limit';
 
 export const prerender = false;
 
@@ -28,7 +30,7 @@ export const POST: APIRoute = async ({ params, request }) => {
       });
     }
 
-    if (isShareExpired(share)) {
+    if (await purgeIfExpired(env, share)) {
       return new Response(JSON.stringify({ success: false, error: 'Ce partage a expiré.' }), {
         status: 410,
         headers: { 'Content-Type': 'application/json' },
@@ -42,6 +44,14 @@ export const POST: APIRoute = async ({ params, request }) => {
       });
     }
 
+    const rate = await checkRateLimit(
+      env.DB,
+      `unlock:${clientIp(request)}:${share.id}`,
+      RATE_LIMITS.unlock.limit,
+      RATE_LIMITS.unlock.windowMs
+    );
+    if (!rate.allowed) return rateLimitedResponse(rate.retryAfterSeconds);
+
     let password = '';
     const contentType = request.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
@@ -52,8 +62,13 @@ export const POST: APIRoute = async ({ params, request }) => {
       const raw = form.get('password');
       password = typeof raw === 'string' ? raw : '';
     }
+    // Passwords are trimmed when set at deploy time; trim here too so a
+    // password entered with surrounding whitespace can be re-entered.
+    password = password.trim();
 
-    const ok = await verifyPassword(password, share.password_hash);
+    const ok =
+      password.length <= MAX_PASSWORD_LENGTH &&
+      (await verifyPassword(password, share.password_hash));
     if (!ok) {
       return new Response(
         JSON.stringify({ success: false, error: 'Mot de passe incorrect.' }),
@@ -68,7 +83,7 @@ export const POST: APIRoute = async ({ params, request }) => {
       status: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Set-Cookie': `${cookieName}=${cookieVal}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+        'Set-Cookie': `${cookieName}=${cookieVal}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`,
       },
     });
   } catch (err) {
