@@ -4,7 +4,10 @@
   // Migrations: `wrangler d1 migrations apply afindrafindrao-db --remote`
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "afindrafindrao",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
   "compatibility_date": "2026-11-19",
   "compatibility_flags": [
     "nodejs_compat",

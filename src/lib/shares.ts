@@ -169,6 +169,37 @@ export async function incrementShareViews(env: CfEnv, shareId: string): Promise<
 }
 
 /**
+ * Purge every expired share (row + R2 objects), in batches.
+ * Called hourly by the Cron Trigger in src/worker.ts; the lazy
+ * purge-on-access in purgeIfExpired remains as a safety net.
+ * Returns the number of shares purged.
+ */
+export async function purgeExpiredShares(
+  env: CfEnv,
+  batchSize = 500,
+  maxBatches = 20
+): Promise<number> {
+  let purged = 0;
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const { results } = await env.DB.prepare(
+      'SELECT id, expires_at FROM shares WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?'
+    )
+      .bind(new Date().toISOString(), batchSize)
+      .all<Pick<ShareRecord, 'id' | 'expires_at'>>();
+    const rows = results || [];
+    // SQL compares ISO strings lexicographically; re-check in JS so an
+    // unparsable stored date is still treated as expired (fail closed).
+    const expired = rows.filter((r) => isShareExpired(r));
+    for (const row of expired) {
+      await purgeShareAssets(env, row.id);
+      purged++;
+    }
+    if (rows.length < batchSize) break;
+  }
+  return purged;
+}
+
+/**
  * Lazily purge an expired share (row + R2 objects) on access.
  * Returns true when the share was expired (and a purge was attempted).
  */

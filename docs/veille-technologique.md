@@ -60,7 +60,7 @@ La base de données gratuite compte ses lectures en lignes consultées. Une rech
 
 Il y a aussi la dépendance au fournisseur. La base D1 appartient à Cloudflare : changer de plateforme demanderait de la réécrire. Les fichiers, eux, suivent un format standard, donc ils voyageraient sans mal.
 
-Dernier point, assumé : nous n'avons pas de tâche automatique qui efface les liens expirés. Quand quelqu'un ouvre un lien périmé, le service répond qu'il a expiré et efface les données à ce moment-là. C'est simple, et pour notre usage ça suffit.
+Dernier point, assumé au départ : nous n'avions pas de tâche automatique qui efface les liens expirés, seulement un nettoyage au moment où quelqu'un ouvrait le lien. Nous avons ajouté un déclencheur horaire propre à Cloudflare : chaque heure, les partages dont la date est dépassée sont supprimés, fichiers compris. Le nettoyage à l'accès reste en secours, au cas où. C'est simple, et pour notre usage ça suffit.
 
 ## Sources
 

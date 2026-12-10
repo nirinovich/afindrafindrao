@@ -143,7 +143,7 @@ expiration sont réservées aux comptes Pro, et ce contrôle se fait côté serv
 Le plan gratuit de Cloudflare donne 100 000 requêtes par jour, 10 millisecondes de CPU par requête, 10 Go sur
 R2 et 5 Go sur D1. C'est confortable pour une démo et pour un petit service, et c'est le plafond à surveiller
 si le trafic grimpe. Les bundles multi-fichiers passent par un worker externe séparé, parce qu'ils existaient
-avant le reste. Les partages expirés sont purgés au premier accès plutôt que par une tâche planifiée.
+avant le reste. Un déclencheur horaire (cron Cloudflare, dans `src/worker.ts`) purge les partages expirés, en base comme en stockage. L'accès à un lien expiré répond 410 et purge aussi, en secours.
 
 ## Structure du dépôt
 

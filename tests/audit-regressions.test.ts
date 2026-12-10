@@ -15,6 +15,7 @@ import {
   hashPassword,
   verifyPassword,
 } from '../src/lib/security';
+import { purgeExpiredShares } from '../src/lib/shares';
 
 let handle: MockCfEnvHandle;
 
@@ -276,6 +277,38 @@ describe('Audit regressions', () => {
     const proNever = await deployWith('never');
     expect(proNever.status).toBe(200);
     expect(proNever.body.expiresAt).toBeNull();
+  });
+
+  it('purgeExpiredShares (cron path) deletes expired rows and their R2 objects only', async () => {
+    const expired = await deployFile(new File(['old'], 'old.txt', { type: 'text/plain' }));
+    const alive = await deployFile(new File(['new'], 'new.txt', { type: 'text/plain' }));
+    handle.rows.get(expired.body.id)!.expires_at = new Date(Date.now() - 1000).toISOString();
+    // Une date inexploitable compte aussi comme expirée (fail closed).
+    handle.rows.set('999999999999', {
+      id: '999999999999',
+      slug: 'garbage-date',
+      filename: 'g.txt',
+      content_type: 'text/plain; charset=utf-8',
+      size: 1,
+      is_zip_site: 0,
+      password_hash: null,
+      manage_token_hash: 'x',
+      expires_at: 'not-a-date',
+      views: 0,
+      created_at: new Date().toISOString(),
+      user_id: null,
+    });
+    handle.bucket.set('shares/999999999999/raw/g.txt', {
+      bytes: new TextEncoder().encode('g'),
+    });
+
+    const purged = await purgeExpiredShares(handle.env);
+    expect(purged).toBe(2);
+    expect(handle.rows.has(expired.body.id)).toBe(false);
+    expect(handle.rows.has('999999999999')).toBe(false);
+    expect(handle.rows.has(alive.body.id)).toBe(true);
+    expect(Array.from(handle.bucket.keys()).some((k) => k.startsWith(`shares/${expired.body.id}/`))).toBe(false);
+    expect(Array.from(handle.bucket.keys()).some((k) => k.startsWith(`shares/${alive.body.id}/`))).toBe(true);
   });
 
   it('resolves id matches before slug matches', async () => {
