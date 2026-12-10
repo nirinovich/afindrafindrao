@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatBytes } from "../../lib/storage";
 
 export const prerender = false;
 
@@ -39,9 +40,26 @@ if (id) {
   errorMsg = "Identifiant de bundle manquant.";
 }
 
-function formatSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
-  return `${(bytes / 1024).toFixed(1)} Ko`;
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp", "ico"]);
+const TEXT_EXTS = new Set([
+  "txt", "md", "json", "log", "csv", "xml", "html", "htm", "js", "ts", "css",
+  "yml", "yaml", "toml", "ini", "sql",
+]);
+
+function extOf(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+}
+
+function kindOf(name: string): "image" | "text" | "other" {
+  const ext = extOf(name);
+  if (IMAGE_EXTS.has(ext)) return "image";
+  if (TEXT_EXTS.has(ext)) return "text";
+  return "other";
+}
+
+function proxyUrl(lien: string): string {
+  return `/api/bundle-file?u=${encodeURIComponent(lien)}`;
 }
 ---
 
@@ -53,7 +71,7 @@ function formatSize(bytes: number): string {
         <p class="text-sm text-muted">{errorMsg}</p>
         <a
           href="/"
-          class="inline-flex items-center justify-center px-5 py-2.5 bg-seal text-white text-sm font-semibold hover:bg-seal-hover transition-colors"
+          class="inline-flex min-h-11 items-center justify-center px-5 py-2.5 bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors"
         >
           Retour à l’accueil
         </a>
@@ -62,44 +80,422 @@ function formatSize(bytes: number): string {
       <div class="bg-surface border border-hairline p-6 sm:p-8 space-y-6">
         <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-hairline">
           <div>
-            <h1 class="font-display text-2xl font-bold text-ink [overflow-wrap:break-word]">
+            <h1 class="font-display text-2xl font-bold text-ink break-words min-w-0">
               {bundle.expediteur || `Bundle ${bundle.bundleId}`}
             </h1>
-            <p class="text-xs text-muted mt-1">
+            <p class="text-sm text-muted mt-1">
               {bundle.nombreFichiers ?? bundle.fichiers?.length ?? 0} fichier(s)
-              {bundle.expireLe ? ` · Expire le ${bundle.expireLe}` : ""}
             </p>
+            {bundle.expireLe && (
+              <p class="text-sm text-muted">Expire le {bundle.expireLe}</p>
+            )}
           </div>
           <span class="px-2.5 py-1 bg-subtle border border-hairline font-mono text-xs text-ink">
             {bundle.bundleId}
           </span>
         </div>
 
-        <div class="space-y-2.5">
-          {(bundle.fichiers ?? []).map((f) => (
-            <div class="flex items-center justify-between gap-3 border border-hairline bg-paper px-4 py-3">
-              <div class="min-w-0">
-                <p class="font-mono text-xs sm:text-sm font-medium text-ink truncate">{f.fichier}</p>
-                <p class="font-mono text-[11px] text-muted">{formatSize(f.tailleOctets)}</p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p id="bundle-error" role="alert" class="text-sm text-seal-hover hidden"></p>
+          <span></span>
+          <button
+            id="download-all-btn"
+            type="button"
+            data-bundle-id={bundle.bundleId}
+            class="inline-flex min-h-11 items-center justify-center px-4 py-2.5 bg-seal-hover text-white text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            Tout télécharger (.zip)
+          </button>
+        </div>
+
+        <div id="bundle-preview" class="hidden border border-hairline bg-paper">
+          <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-hairline">
+            <h2 id="preview-title" class="font-display font-semibold text-sm text-ink [overflow-wrap:anywhere] min-w-0"></h2>
+            <button
+              id="preview-close"
+              type="button"
+              class="inline-flex min-h-11 items-center px-3 border border-hairline bg-surface text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer shrink-0"
+            >
+              Fermer
+            </button>
+          </div>
+          <p id="preview-loading" class="px-4 py-6 text-sm text-muted">Chargement…</p>
+          <p id="preview-failed" role="alert" class="hidden px-4 py-6 text-sm text-seal-hover"></p>
+          <pre
+            id="preview-text"
+            class="hidden max-h-[60vh] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] px-4 py-4 text-xs text-ink"
+          ></pre>
+          <div id="bundle-img-viewer" class="hidden flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface text-xs">
+              <span class="text-muted">Molette pour zoomer. Glisser pour déplacer.</span>
+              <div class="flex items-center gap-1.5">
+                <button id="b-zoom-out" type="button" aria-label="Dézoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Dézoomer">−</button>
+                <span id="b-zoom-level" aria-live="polite" class="px-2 text-ink min-w-[3.5rem] text-center">100%</span>
+                <button id="b-zoom-in" type="button" aria-label="Zoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Zoomer">+</button>
+                <button id="b-zoom-reset" type="button" class="inline-flex min-h-11 items-center px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink hover:border-ink cursor-pointer">Réinitialiser</button>
+                <button id="b-zoom-fullscreen" type="button" class="inline-flex min-h-11 items-center px-2.5 py-1 border border-hairline bg-paper text-muted hover:text-ink hover:border-ink cursor-pointer">Plein écran</button>
               </div>
-              <a
-                href={f.lienFichier}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="px-3.5 py-2 bg-seal text-white font-mono text-xs font-semibold hover:bg-seal-hover transition-colors shrink-0"
-              >
-                Télécharger
-              </a>
             </div>
-          ))}
+            <div
+              id="b-img-stage"
+              class="relative w-full h-[60vh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing bg-paper/50"
+              style="touch-action: none;"
+            >
+              <img
+                id="b-zoom-img"
+                alt=""
+                draggable="false"
+                class="max-h-full max-w-full object-contain transition-transform duration-75 ease-out origin-center motion-reduce:transition-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          {(bundle.fichiers ?? []).map((f) => {
+            const kind = kindOf(f.fichier);
+            const ext = extOf(f.fichier);
+            return (
+              <div
+                class="border border-hairline bg-paper px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                data-kind={kind}
+                data-name={f.fichier}
+                data-proxy={proxyUrl(f.lienFichier)}
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium text-ink [overflow-wrap:anywhere]">{f.fichier}</p>
+                  <div class="flex items-center gap-2 mt-1">
+                    <span class="px-1.5 py-0.5 bg-seal-hover text-white font-mono text-xs font-bold shrink-0">
+                      {(ext || "FILE").toUpperCase().slice(0, 5)}
+                    </span>
+                    <span class="text-xs text-muted">{formatBytes(f.tailleOctets)}</span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  {kind !== "other" && (
+                    <button
+                      type="button"
+                      data-action="preview"
+                      class="inline-flex min-h-11 items-center px-3.5 py-2 border border-hairline bg-surface text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer"
+                    >
+                      Aperçu
+                    </button>
+                  )}
+                  {kind === "text" && (
+                    <button
+                      type="button"
+                      data-action="copy"
+                      class="inline-flex min-h-11 items-center px-3.5 py-2 border border-hairline bg-surface text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      Copier
+                    </button>
+                  )}
+                  <a
+                    href={f.lienFichier}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex min-h-11 items-center px-3.5 py-2 bg-seal-hover text-white text-xs font-semibold hover:bg-seal transition-colors"
+                  >
+                    Télécharger
+                  </a>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <div class="pt-4 border-t border-hairline flex items-center justify-between text-xs">
-          <a href="/" class="text-muted hover:text-ink">
-            Envoyer d'autres fichiers
+          <a href="/" class="inline-flex min-h-11 items-center text-muted hover:text-ink">
+            Envoyer d’autres fichiers
           </a>
         </div>
       </div>
     )}
   </section>
+
+  <style>
+    h1 {
+      overflow-wrap: break-word;
+      min-width: 0;
+      text-wrap: balance;
+    }
+  </style>
+
+  <script>
+    import { zipSync } from "fflate";
+
+    const MAX_TEXT_PREVIEW = 200_000;
+    const MAX_ZIP_TOTAL = 200 * 1024 * 1024;
+
+    const errorEl = document.getElementById("bundle-error");
+    const previewPanel = document.getElementById("bundle-preview");
+    const previewTitle = document.getElementById("preview-title");
+    const previewLoading = document.getElementById("preview-loading");
+    const previewFailed = document.getElementById("preview-failed");
+    const previewText = document.getElementById("preview-text");
+    const previewClose = document.getElementById("preview-close");
+    const imgViewer = document.getElementById("bundle-img-viewer");
+    const downloadAllBtn = document.getElementById("download-all-btn") as HTMLButtonElement | null;
+
+    const textCache = new Map<string, string>();
+
+    function showBundleError(message: string) {
+      if (!errorEl) return;
+      errorEl.textContent = message;
+      errorEl.classList.remove("hidden");
+    }
+
+    async function fetchRawText(proxy: string): Promise<string> {
+      const cached = textCache.get(proxy);
+      if (cached !== undefined) return cached;
+      const res = await fetch(proxy);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      textCache.set(proxy, text);
+      return text;
+    }
+
+    function prettyForPreview(text: string, name: string): string {
+      let shown = text;
+      if (name.toLowerCase().endsWith(".json")) {
+        try {
+          shown = JSON.stringify(JSON.parse(text), null, 2);
+        } catch {
+          // Keep raw text when it is not valid JSON.
+        }
+      }
+      if (shown.length > MAX_TEXT_PREVIEW) {
+        shown = shown.slice(0, MAX_TEXT_PREVIEW) + "\n… (aperçu tronqué)";
+      }
+      return shown;
+    }
+
+    function resetPreviewStates() {
+      previewLoading?.classList.remove("hidden");
+      previewFailed?.classList.add("hidden");
+      previewText?.classList.add("hidden");
+      imgViewer?.classList.add("hidden");
+      imgViewer?.classList.remove("flex");
+    }
+
+    function closePreview() {
+      previewPanel?.classList.add("hidden");
+      const img = document.getElementById("b-zoom-img") as HTMLImageElement | null;
+      if (img) img.removeAttribute("src");
+      resetZoom();
+    }
+
+    previewClose?.addEventListener("click", closePreview);
+
+    async function openPreview(row: HTMLElement) {
+      const kind = row.dataset.kind || "other";
+      const name = row.dataset.name || "";
+      const proxy = row.dataset.proxy || "";
+      if (!previewPanel || !proxy) return;
+
+      if (errorEl) errorEl.classList.add("hidden");
+      if (previewTitle) previewTitle.textContent = name;
+      previewPanel.classList.remove("hidden");
+      resetPreviewStates();
+
+      try {
+        if (kind === "image") {
+          const img = document.getElementById("b-zoom-img") as HTMLImageElement | null;
+          if (!img || !imgViewer) throw new Error("Image introuvable.");
+          imgViewer.classList.remove("hidden");
+          imgViewer.classList.add("flex");
+          previewLoading?.classList.add("hidden");
+          resetZoom();
+          img.alt = name;
+          img.onerror = () => {
+            previewFailed!.textContent = "Impossible d’afficher cette image.";
+            previewFailed!.classList.remove("hidden");
+            imgViewer.classList.add("hidden");
+            imgViewer.classList.remove("flex");
+          };
+          img.src = proxy;
+        } else {
+          const raw = await fetchRawText(proxy);
+          if (previewText) previewText.textContent = prettyForPreview(raw, name);
+          previewLoading?.classList.add("hidden");
+          previewText?.classList.remove("hidden");
+        }
+      } catch {
+        previewLoading?.classList.add("hidden");
+        if (previewFailed) {
+          previewFailed.textContent = "Impossible de charger l’aperçu de ce fichier.";
+          previewFailed.classList.remove("hidden");
+        }
+      }
+    }
+
+    async function copyRowText(btn: HTMLButtonElement, row: HTMLElement) {
+      const proxy = row.dataset.proxy || "";
+      const prev = btn.textContent;
+      btn.disabled = true;
+      try {
+        const raw = await fetchRawText(proxy);
+        await navigator.clipboard.writeText(raw);
+        btn.textContent = "Copié";
+      } catch {
+        btn.textContent = "Échec de la copie";
+      } finally {
+        btn.disabled = false;
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1500);
+      }
+    }
+
+    document.querySelectorAll<HTMLElement>("[data-kind]").forEach((row) => {
+      row.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.action === "preview") void openPreview(row);
+          else if (btn.dataset.action === "copy") void copyRowText(btn, row);
+        });
+      });
+    });
+
+    // Image zoom/pan viewer (same behaviour as the /d/[id] viewer).
+    const stage = document.getElementById("b-img-stage");
+    const zoomImg = document.getElementById("b-zoom-img") as HTMLImageElement | null;
+    const zoomLevelEl = document.getElementById("b-zoom-level");
+    const zoomInBtn = document.getElementById("b-zoom-in");
+    const zoomOutBtn = document.getElementById("b-zoom-out");
+    const zoomResetBtn = document.getElementById("b-zoom-reset");
+    const zoomFsBtn = document.getElementById("b-zoom-fullscreen");
+    const viewerBox = document.getElementById("bundle-img-viewer");
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+
+    function applyTransform() {
+      if (!zoomImg) return;
+      zoomImg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+      if (zoomLevelEl) zoomLevelEl.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function resetZoom() {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+      applyTransform();
+    }
+
+    function setScale(next: number) {
+      scale = Math.max(0.25, Math.min(6, next));
+      if (scale <= 1) {
+        tx = 0;
+        ty = 0;
+      }
+      applyTransform();
+    }
+
+    if (stage && zoomImg) {
+      zoomInBtn?.addEventListener("click", () => setScale(scale * 1.25));
+      zoomOutBtn?.addEventListener("click", () => setScale(scale / 1.25));
+      zoomResetBtn?.addEventListener("click", resetZoom);
+      zoomFsBtn?.addEventListener("click", () => {
+        if (!viewerBox) return;
+        if (document.fullscreenElement) {
+          document.exitFullscreen();
+        } else {
+          viewerBox.requestFullscreen?.();
+        }
+      });
+
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+          setScale(scale * factor);
+        },
+        { passive: false }
+      );
+
+      stage.addEventListener("dblclick", () => {
+        if (scale > 1.1) {
+          resetZoom();
+        } else {
+          setScale(2);
+        }
+      });
+
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        startX = e.clientX - tx;
+        startY = e.clientY - ty;
+        stage.setPointerCapture(e.pointerId);
+      });
+
+      stage.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        tx = e.clientX - startX;
+        ty = e.clientY - ty;
+        applyTransform();
+      });
+
+      const endDrag = () => {
+        dragging = false;
+      };
+      stage.addEventListener("pointerup", endDrag);
+      stage.addEventListener("pointercancel", endDrag);
+    }
+
+    downloadAllBtn?.addEventListener("click", async () => {
+      const rows = Array.from(document.querySelectorAll<HTMLElement>("[data-kind]"));
+      if (rows.length === 0 || downloadAllBtn.disabled) return;
+      if (errorEl) errorEl.classList.add("hidden");
+
+      const prevLabel = downloadAllBtn.textContent;
+      downloadAllBtn.disabled = true;
+      downloadAllBtn.textContent = "Préparation…";
+
+      try {
+        const entries: Record<string, Uint8Array> = {};
+        const usedNames = new Map<string, number>();
+        let total = 0;
+
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          downloadAllBtn.textContent = `Préparation… (${i + 1}/${rows.length})`;
+          const res = await fetch(row.dataset.proxy || "");
+          if (!res.ok) throw new Error(`Échec du téléchargement de ${row.dataset.name || "un fichier"}.`);
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          total += bytes.length;
+          if (total > MAX_ZIP_TOTAL) {
+            throw new Error("Bundle trop volumineux pour un zip en une seule fois.");
+          }
+          let name = row.dataset.name || `fichier-${i + 1}`;
+          const seen = usedNames.get(name) || 0;
+          usedNames.set(name, seen + 1);
+          if (seen > 0) {
+            const dot = name.lastIndexOf(".");
+            name = dot >= 0 ? `${name.slice(0, dot)} (${seen + 1})${name.slice(dot)}` : `${name} (${seen + 1})`;
+          }
+          entries[name] = bytes;
+        }
+
+        const zipped = zipSync(entries);
+        const blob = new Blob([zipped as BlobPart], { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `bundle-${downloadAllBtn.dataset.bundleId || "fichiers"}.zip`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (err: any) {
+        showBundleError(err?.message || "Échec de la préparation du zip.");
+      } finally {
+        downloadAllBtn.disabled = false;
+        downloadAllBtn.textContent = prevLabel;
+      }
+    });
+  </script>
 </BaseLayout>
