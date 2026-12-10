@@ -35,14 +35,25 @@ if (!share) {
 }
 
 const isProtected = Boolean(share?.password_hash);
-const isImage = share?.content_type?.startsWith("image/") ?? false;
+const ct = share?.content_type ?? "";
+const isImage = ct.startsWith("image/");
+const isVideo = ct.startsWith("video/");
+const isAudio = ct.startsWith("audio/");
+const isPdf = ct === "application/pdf";
+const isTextCode =
+  ct.startsWith("application/json") ||
+  ct.startsWith("application/javascript") ||
+  ct.startsWith("text/javascript");
 const isPreviewable =
   !!share &&
   (share.is_zip_site === 1 ||
-    share.content_type.startsWith("text/html") ||
-    share.content_type === "application/pdf" ||
-    share.content_type.startsWith("text/") ||
-    isImage);
+    ct.startsWith("text/html") ||
+    isPdf ||
+    ct.startsWith("text/") ||
+    isTextCode ||
+    isImage ||
+    isVideo ||
+    isAudio);
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
@@ -146,7 +157,7 @@ function formatBytes(bytes: number): string {
                   required
                   autocomplete="current-password"
                   aria-describedby="unlock-error"
-                  class="w-full px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:border-ink"
+                  class="w-full min-h-11 px-3 py-2 rounded-md border border-hairline bg-paper text-base sm:text-sm text-ink focus:border-ink"
                   placeholder="Entrez le mot de passe"
                 />
               </div>
@@ -166,7 +177,7 @@ function formatBytes(bytes: number): string {
               <div id="img-viewer" class="flex flex-col bg-paper/50">
                 <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface font-mono text-xs">
                   <span class="text-muted">Molette pour zoomer · Glisser pour déplacer</span>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
                     <button id="zoom-out" type="button" aria-label="Dézoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Dézoomer">−</button>
                     <span id="zoom-level" aria-live="polite" class="px-2 text-ink min-w-[3.5rem] text-center">100%</span>
                     <button id="zoom-in" type="button" aria-label="Zoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Zoomer">+</button>
@@ -176,7 +187,7 @@ function formatBytes(bytes: number): string {
                 </div>
                 <div
                   id="img-stage"
-                  class="relative w-full h-[70vh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
+                  class="relative w-full h-[70svh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing"
                   style="touch-action: none;"
                 >
                   <img
@@ -189,12 +200,59 @@ function formatBytes(bytes: number): string {
                 </div>
               </div>
             ) : (
-              <iframe
-                src={`/api/preview/${share.id}`}
-                title={`Aperçu de ${share.filename}`}
-                class="w-full h-[72vh] bg-white"
-                sandbox="allow-scripts"
-              />
+              <>
+                {isVideo ? (
+                  <video
+                    controls
+                    playsinline
+                    preload="metadata"
+                    src={`/api/preview/${share.id}`}
+                    class="w-full max-h-[70svh] bg-black"
+                  >
+                    Votre navigateur ne peut pas lire cette vidéo. Téléchargez le fichier pour la regarder.
+                  </video>
+                ) : isAudio ? (
+                  <div class="bg-paper p-4">
+                    <audio
+                      controls
+                      preload="metadata"
+                      src={`/api/preview/${share.id}`}
+                      class="w-full min-h-11"
+                    >
+                      Votre navigateur ne peut pas lire cet audio. Téléchargez le fichier pour l’écouter.
+                    </audio>
+                  </div>
+                ) : isTextCode ? (
+                  <pre
+                    id="code-preview"
+                    data-preview-src={`/api/preview/${share.id}`}
+                    data-filename={share.filename}
+                    class="max-h-[60svh] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] bg-paper px-4 py-4 text-xs text-ink"
+                  >Chargement…</pre>
+                ) : (
+                  /* PDF: no sandbox attr — Chrome's native PDF viewer is a
+                     privileged plugin document that sandboxed (opaque-origin)
+                     frames block. HTML/text keep allow-scripts against the
+                     served SANDBOX_CSP for untrusted sender content. */
+                  <iframe
+                    src={`/api/preview/${share.id}`}
+                    title={`Aperçu de ${share.filename}`}
+                    class="w-full h-[72svh] bg-white"
+                    sandbox={isPdf ? undefined : "allow-scripts"}
+                  />
+                )}
+                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2.5">
+                  <p class="text-xs text-muted">L’aperçu ne s’affiche pas ?</p>
+                  <a
+                    href={`/api/preview/${share.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex min-h-11 items-center px-3 py-1.5 border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
+                  >
+                    Ouvrir dans un nouvel onglet
+                  </a>
+                </div>
+              </>
             )}
           </div>
         ) : (
@@ -304,6 +362,28 @@ function formatBytes(bytes: number): string {
       };
       stage.addEventListener("pointerup", endDrag);
       stage.addEventListener("pointercancel", endDrag);
+    }
+
+    const codePreview = document.getElementById("code-preview") as HTMLPreElement | null;
+    if (codePreview?.dataset.previewSrc) {
+      void (async () => {
+        try {
+          const res = await fetch(codePreview.dataset.previewSrc!, { credentials: "same-origin" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          let text = await res.text();
+          if ((codePreview.dataset.filename || "").toLowerCase().endsWith(".json")) {
+            try {
+              text = JSON.stringify(JSON.parse(text), null, 2);
+            } catch {
+              // Not valid JSON: show raw text.
+            }
+          }
+          if (text.length > 200_000) text = text.slice(0, 200_000) + "\n… (aperçu tronqué)";
+          codePreview.textContent = text;
+        } catch {
+          codePreview.textContent = "Impossible de charger l’aperçu. Utilisez « Ouvrir dans un nouvel onglet » ou « Télécharger » ci-dessus.";
+        }
+      })();
     }
 
     const form = document.getElementById("unlock-form") as HTMLFormElement | null;

@@ -12,7 +12,7 @@ export const prerender = false;
  */
 const ALLOWED_HOST = 'afindrafindrao-api.nikita-andrianaritsalama.workers.dev';
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url, request }) => {
   const raw = url.searchParams.get('u');
   if (!raw) {
     return new Response('Paramètre manquant.', { status: 400 });
@@ -34,19 +34,27 @@ export const GET: APIRoute = async ({ url }) => {
   }
 
   try {
-    const res = await fetch(target.toString());
+    const range = request.headers.get('range');
+    const res = await fetch(target.toString(), {
+      headers: range ? { Range: range } : undefined,
+    });
     if (!res.ok) {
       return new Response('Fichier introuvable.', { status: res.status });
     }
     const filename = decodeURIComponent(target.pathname.split('/').pop() || 'file');
-    return new Response(res.body, {
-      status: 200,
-      headers: {
-        'Content-Type': inferContentType(filename),
-        'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, max-age=300',
-      },
-    });
+    const safeName = filename.replace(/["\\\r\n]/g, '');
+    const headers: Record<string, string> = {
+      'Content-Type': inferContentType(filename),
+      'Content-Disposition': `inline; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=300',
+      'Accept-Ranges': 'bytes',
+    };
+    for (const h of ['Content-Length', 'Content-Range']) {
+      const v = res.headers.get(h);
+      if (v) headers[h] = v;
+    }
+    return new Response(res.body, { status: res.status, headers });
   } catch {
     return new Response('Erreur lors de la récupération du fichier.', { status: 502 });
   }

@@ -49,15 +49,27 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
               : new Uint8Array(value as ArrayBuffer);
         bucket.set(key, { bytes, contentType: options_?.httpMetadata?.contentType });
       },
-      async get(key) {
+      async get(key, options_) {
         const item = bucket.get(key);
         if (!item) return null;
+        const range = options_?.range;
+        let bytes = item.bytes;
+        if (range) {
+          if (typeof range.suffix === 'number') {
+            bytes = item.bytes.slice(Math.max(0, item.bytes.length - range.suffix));
+          } else {
+            const offset = range.offset ?? 0;
+            const length = range.length ?? item.bytes.length - offset;
+            bytes = item.bytes.slice(offset, offset + length);
+          }
+        }
         return {
-          body: item.bytes,
+          body: bytes,
+          size: bytes.length,
           async arrayBuffer() {
-            return item.bytes.buffer.slice(
-              item.bytes.byteOffset,
-              item.bytes.byteOffset + item.bytes.byteLength
+            return bytes.buffer.slice(
+              bytes.byteOffset,
+              bytes.byteOffset + bytes.byteLength
             ) as ArrayBuffer;
           },
           httpMetadata: { contentType: item.contentType },

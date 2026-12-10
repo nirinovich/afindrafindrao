@@ -5,6 +5,9 @@
 ### Share (Partage)
 An ephemeral, link-accessible resource uploaded by a sender—either an interactive web prototype (`.zip` / `.html`), a document (`.pdf`, image, text), or a general file—with an optional expiration and password gate.
 
+### Preview (Aperçu)
+Non-destructive, in-browser inspection of a Share's contents without saving the file. Distinct from Download (saving the file) and from opening a Share in a new tab: where a kind cannot be rendered inline, Preview falls back to those rather than showing a blank or blocked page.
+
 ### Slug
 A human-readable URL identifier for a Share (e.g. `/s/<slug>/` or `/d/<id>`), unique across active Shares.
 

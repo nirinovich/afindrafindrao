@@ -25,7 +25,18 @@ const MIME_MAP: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
   '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
   '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
   '.pdf': 'application/pdf',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/plain; charset=utf-8',
@@ -51,6 +62,38 @@ export function inferContentType(filename: string): string {
 export function isSandboxableType(contentType: string): boolean {
   const lower = contentType.toLowerCase();
   return lower.startsWith('text/html') || lower.includes('image/svg+xml');
+}
+
+export type ByteRange =
+  | { start: number; end: number }
+  | { unsatisfiable: true }
+  | null;
+
+/**
+ * Parse a single-range `Range: bytes=…` header against a known total size.
+ * Returns null for absent/malformed/multi-range headers (serve full body),
+ * `{ unsatisfiable: true }` when start is beyond the end (serve 416).
+ */
+export function parseByteRange(header: string | null, total: number): ByteRange {
+  if (!header || total <= 0) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start: number;
+  let end: number;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return null;
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? total - 1 : Number(m[2]);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+    if (start >= total) return { unsatisfiable: true };
+    if (end < start) return null;
+    end = Math.min(end, total - 1);
+  }
+  return { start, end };
 }
 
 export function isShareExpired(share: Pick<ShareRecord, 'expires_at'>): boolean {

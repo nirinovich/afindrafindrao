@@ -17,5 +17,6 @@ yarn-error.log*
 # Scratch and OS
 .DS_Store
 Thumbs.db
+test-results/
 .scratch/
 .hallmark/

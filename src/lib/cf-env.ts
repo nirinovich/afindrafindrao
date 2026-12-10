@@ -32,7 +32,7 @@ export interface SessionRecord {
 export interface CfEnv {
   SHARES_BUCKET: {
     put(key: string, value: ArrayBuffer | Uint8Array | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-    get(key: string): Promise<{ body: ReadableStream | Uint8Array; arrayBuffer(): Promise<ArrayBuffer>; httpMetadata?: { contentType?: string } } | null>;
+    get(key: string, options?: { range?: { offset?: number; length?: number; suffix?: number } }): Promise<{ body: ReadableStream | Uint8Array; size?: number; arrayBuffer(): Promise<ArrayBuffer>; httpMetadata?: { contentType?: string } } | null>;
     delete(keys: string | string[]): Promise<void>;
     list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
       objects: Array<{ key: string }>;

@@ -45,16 +45,21 @@ const TEXT_EXTS = new Set([
   "txt", "md", "json", "log", "csv", "xml", "html", "htm", "js", "ts", "css",
   "yml", "yaml", "toml", "ini", "sql",
 ]);
+const VIDEO_EXTS = new Set(["mp4", "m4v", "webm", "mov"]);
+const AUDIO_EXTS = new Set(["mp3", "m4a", "wav", "ogg", "flac"]);
 
 function extOf(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-function kindOf(name: string): "image" | "text" | "other" {
+function kindOf(name: string): "image" | "text" | "pdf" | "video" | "audio" | "other" {
   const ext = extOf(name);
   if (IMAGE_EXTS.has(ext)) return "image";
   if (TEXT_EXTS.has(ext)) return "text";
+  if (ext === "pdf") return "pdf";
+  if (VIDEO_EXTS.has(ext)) return "video";
+  if (AUDIO_EXTS.has(ext)) return "audio";
   return "other";
 }
 
@@ -123,12 +128,39 @@ function proxyUrl(lien: string): string {
           <p id="preview-failed" role="alert" class="hidden px-4 py-6 text-sm text-seal-hover"></p>
           <pre
             id="preview-text"
-            class="hidden max-h-[60vh] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] px-4 py-4 text-xs text-ink"
+            class="hidden max-h-[60svh] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] px-4 py-4 text-xs text-ink"
           ></pre>
+          <iframe
+            id="preview-frame"
+            title="Aperçu du fichier"
+            class="hidden w-full h-[60svh] bg-white"
+          ></iframe>
+          <video
+            id="preview-video"
+            controls
+            playsinline
+            preload="metadata"
+            class="hidden w-full max-h-[60svh] bg-black"
+          ></video>
+          <div id="preview-audio-wrap" class="hidden bg-paper p-4">
+            <audio id="preview-audio" controls preload="metadata" class="w-full min-h-11"></audio>
+          </div>
+          <div id="preview-open-row" class="hidden flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-4 py-2.5">
+            <p class="text-xs text-muted">L’aperçu ne s’affiche pas ?</p>
+            <a
+              id="preview-open"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-11 items-center px-3 py-1.5 border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors"
+            >
+              Ouvrir dans un nouvel onglet
+            </a>
+          </div>
           <div id="bundle-img-viewer" class="hidden flex-col">
             <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface text-xs">
               <span class="text-muted">Molette pour zoomer. Glisser pour déplacer.</span>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <button id="b-zoom-out" type="button" aria-label="Dézoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Dézoomer">−</button>
                 <span id="b-zoom-level" aria-live="polite" class="px-2 text-ink min-w-[3.5rem] text-center">100%</span>
                 <button id="b-zoom-in" type="button" aria-label="Zoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Zoomer">+</button>
@@ -138,7 +170,7 @@ function proxyUrl(lien: string): string {
             </div>
             <div
               id="b-img-stage"
-              class="relative w-full h-[60vh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing bg-paper/50"
+              class="relative w-full h-[60svh] overflow-hidden flex items-center justify-center select-none cursor-grab active:cursor-grabbing bg-paper/50"
               style="touch-action: none;"
             >
               <img
@@ -270,18 +302,38 @@ function proxyUrl(lien: string): string {
       return shown;
     }
 
+    const previewFrame = document.getElementById("preview-frame") as HTMLIFrameElement | null;
+    const previewVideo = document.getElementById("preview-video") as HTMLVideoElement | null;
+    const previewAudio = document.getElementById("preview-audio") as HTMLAudioElement | null;
+    const previewAudioWrap = document.getElementById("preview-audio-wrap");
+    const previewOpenRow = document.getElementById("preview-open-row");
+    const previewOpen = document.getElementById("preview-open") as HTMLAnchorElement | null;
+
     function resetPreviewStates() {
       previewLoading?.classList.remove("hidden");
       previewFailed?.classList.add("hidden");
       previewText?.classList.add("hidden");
       imgViewer?.classList.add("hidden");
       imgViewer?.classList.remove("flex");
+      previewFrame?.classList.add("hidden");
+      if (previewFrame) previewFrame.removeAttribute("src");
+      previewVideo?.classList.add("hidden");
+      previewVideo?.pause();
+      previewVideo?.removeAttribute("src");
+      previewVideo?.load();
+      previewAudioWrap?.classList.add("hidden");
+      previewAudio?.pause();
+      previewAudio?.removeAttribute("src");
+      previewAudio?.load();
+      previewOpenRow?.classList.add("hidden");
+      previewOpenRow?.classList.remove("flex");
     }
 
     function closePreview() {
       previewPanel?.classList.add("hidden");
       const img = document.getElementById("b-zoom-img") as HTMLImageElement | null;
       if (img) img.removeAttribute("src");
+      resetPreviewStates();
       resetZoom();
     }
 
@@ -314,6 +366,26 @@ function proxyUrl(lien: string): string {
             imgViewer.classList.remove("flex");
           };
           img.src = proxy;
+        } else if (kind === "pdf" || kind === "video" || kind === "audio") {
+          // PDF iframe intentionally has no sandbox attr (see /d/[id]):
+          // Chrome's native PDF viewer is blocked in sandboxed frames.
+          previewLoading?.classList.add("hidden");
+          if (previewOpen) previewOpen.href = proxy;
+          previewOpenRow?.classList.remove("hidden");
+          previewOpenRow?.classList.add("flex");
+          if (kind === "pdf") {
+            if (!previewFrame) throw new Error("Aperçu introuvable.");
+            previewFrame.src = proxy;
+            previewFrame.classList.remove("hidden");
+          } else if (kind === "video") {
+            if (!previewVideo) throw new Error("Aperçu introuvable.");
+            previewVideo.src = proxy;
+            previewVideo.classList.remove("hidden");
+          } else {
+            if (!previewAudio || !previewAudioWrap) throw new Error("Aperçu introuvable.");
+            previewAudio.src = proxy;
+            previewAudioWrap.classList.remove("hidden");
+          }
         } else {
           const raw = await fetchRawText(proxy);
           if (previewText) previewText.textContent = prettyForPreview(raw, name);

@@ -6,7 +6,7 @@ interface Props {
 const { user = null } = Astro.props;
 ---
 
-<section class="relative min-h-[82svh] overflow-hidden bg-paper text-ink border-b border-hairline">
+<section class="relative lg:min-h-[82svh] overflow-hidden bg-paper text-ink border-b border-hairline">
   <!-- Procedural ASCII / Dot-Matrix Canvas -->
   <canvas
     id="ascii-hero-canvas"
@@ -25,7 +25,7 @@ const { user = null } = Astro.props;
   </div>
 
   <!-- Main Content -->
-  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-16 sm:py-24 flex items-center min-h-[76svh]">
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-24 flex items-center lg:min-h-[76svh]">
     <div class="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
       <div class="hidden lg:flex lg:col-span-6 items-end">
         <ul class="max-w-sm space-y-2.5 border border-hairline bg-paper/85 backdrop-blur-sm p-5 text-sm text-ink">
@@ -35,7 +35,7 @@ const { user = null } = Astro.props;
         </ul>
       </div>
       <div class="lg:col-span-6">
-        <div class="relative border border-hairline bg-surface/92 backdrop-blur-sm p-6 sm:p-10 shadow-xs">
+        <div class="relative border border-hairline bg-surface/85 lg:bg-surface/92 backdrop-blur-sm p-6 sm:p-10 shadow-xs">
         <!-- Headline -->
         <h1 class="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-[1.08] mb-4">
           Partagez vos fichiers<br />
@@ -51,7 +51,7 @@ const { user = null } = Astro.props;
         <div class="flex flex-col lg:flex-row flex-wrap gap-3">
           <a
             href="#deposer"
-            class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-seal-hover text-white font-sans text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none"
+            class="inline-flex items-center justify-center whitespace-normal sm:whitespace-nowrap w-full sm:w-auto shrink-0 min-h-11 px-5 py-2.5 bg-seal-hover text-white font-sans text-sm font-semibold border border-seal-hover hover:bg-seal hover:border-seal active:scale-[0.97] transition-[background-color,border-color,transform] duration-150 ease-out motion-reduce:transition-none"
           >
             Créer un lien
           </a>
@@ -59,19 +59,26 @@ const { user = null } = Astro.props;
           {user ? (
             <a
               href="/dashboard"
-              class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
+              class="inline-flex items-center justify-center whitespace-normal sm:whitespace-nowrap w-full sm:w-auto shrink-0 min-h-11 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
             >
               Mon tableau de bord
             </a>
           ) : (
             <a
               href="/inscription"
-              class="inline-flex items-center justify-center whitespace-nowrap shrink-0 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
+              class="inline-flex items-center justify-center whitespace-normal sm:whitespace-nowrap w-full sm:w-auto shrink-0 min-h-11 px-5 py-2.5 bg-surface text-ink font-sans text-sm font-medium border border-hairline hover:border-ink active:scale-[0.97] transition-[border-color,transform] duration-150 ease-out motion-reduce:transition-none"
             >
               Créer un compte
             </a>
           )}
         </div>
+
+        <!-- Compact value props below lg (desktop panel is hidden there) -->
+        <ul class="lg:hidden mt-6 pt-5 border-t border-hairline space-y-2 text-sm text-ink">
+          <li><span class="text-seal-hover font-semibold">25 Mo</span> par fichier ou archive</li>
+          <li><span class="text-seal-hover font-semibold">Mot de passe</span> vérifié côté serveur</li>
+          <li><span class="text-seal-hover font-semibold">Expiration</span> automatique, de 24 h à 30 j</li>
+        </ul>
         </div>
       </div>
     </div>
@@ -136,7 +143,7 @@ const { user = null } = Astro.props;
 
       const isDesktop = width >= 1024;
       const cx = isDesktop ? cols * 0.25 : cols * 0.5;
-      const cy = isDesktop ? rows * 0.48 : rows * 0.34;
+      const cy = isDesktop ? rows * 0.48 : rows * 0.16;
       // Adaptive scale so 3D geometry never clips on narrow or short viewports
       const scale = Math.min(cols * (isDesktop ? 0.115 : 0.19), rows * 0.21);
 
