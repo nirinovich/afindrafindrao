@@ -88,6 +88,13 @@ test('hero headline and primary CTA are above the fold at 390x844', async ({ pag
 
   const headline = await hero.locator('h1').boundingBox();
   expect(headline!.y + headline!.height).toBeLessThanOrEqual(844);
+
+  // Mobile order: the ASCII art block comes first, hero info below it
+  // (no overlap — the art is not hidden behind the card).
+  const art = await hero.locator('#ascii-hero-canvas').boundingBox();
+  expect(art, 'hero canvas should render').not.toBeNull();
+  expect(art!.height).toBeGreaterThanOrEqual(250);
+  expect(art!.y + art!.height).toBeLessThanOrEqual(headline!.y + 8);
 });
 
 test('mobile footer: groups side by side, links are 44px tap targets', async ({ page }) => {

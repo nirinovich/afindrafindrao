@@ -7,12 +7,16 @@ const { user = null } = Astro.props;
 ---
 
 <section class="relative lg:min-h-[82svh] overflow-hidden bg-paper text-ink border-b border-hairline">
-  <!-- Procedural ASCII / Dot-Matrix Canvas -->
-  <canvas
-    id="ascii-hero-canvas"
-    aria-hidden="true"
-    class="absolute inset-0 w-full h-full pointer-events-none opacity-90"
-  ></canvas>
+  <!-- Procedural ASCII / Dot-Matrix Canvas. Below lg it is an in-flow block
+       rendered FIRST (art on top, hero info below); at lg it goes back to
+       an absolute backdrop behind the overlaid content. -->
+  <div class="relative h-[34svh] sm:h-[38svh] lg:absolute lg:inset-0 lg:h-auto">
+    <canvas
+      id="ascii-hero-canvas"
+      aria-hidden="true"
+      class="absolute inset-0 w-full h-full pointer-events-none opacity-90"
+    ></canvas>
+  </div>
 
   <!-- Corner Frame Accents aligned to max-w-6xl -->
   <div class="pointer-events-none absolute inset-0 z-20 max-w-6xl mx-auto px-4 sm:px-8">
@@ -25,7 +29,7 @@ const { user = null } = Astro.props;
   </div>
 
   <!-- Main Content -->
-  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-10 sm:py-24 flex items-center lg:min-h-[76svh]">
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 pt-8 pb-16 lg:py-24 flex items-center lg:min-h-[76svh]">
     <div class="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
       <div class="hidden lg:flex lg:col-span-6 items-end">
         <ul class="max-w-sm space-y-2.5 border border-hairline bg-paper/85 backdrop-blur-sm p-5 text-sm text-ink">
@@ -143,7 +147,8 @@ const { user = null } = Astro.props;
 
       const isDesktop = width >= 1024;
       const cx = isDesktop ? cols * 0.25 : cols * 0.5;
-      const cy = isDesktop ? rows * 0.48 : rows * 0.16;
+      // Mobile canvas is its own art block above the card: centre in it.
+      const cy = isDesktop ? rows * 0.48 : rows * 0.5;
       // Adaptive scale so 3D geometry never clips on narrow or short viewports
       const scale = Math.min(cols * (isDesktop ? 0.115 : 0.19), rows * 0.21);
 
