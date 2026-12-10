@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/branding/banner.svg" alt="Afindrafindrao — liens scellés et éphémères" width="100%">
+  <img src="docs/branding/banner.svg" alt="Afindrafindrao : liens scellés et éphémères" width="100%">
 </p>
 
 # Afindrafindrao
@@ -9,71 +9,78 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-61%20passing-brightgreen)
 
-**Plateforme de partage éphémère de fichiers et de sites statiques, 100 % serverless.**
-Déposez un fichier, un PDF ou une archive `.zip` contenant un site ; recevez un lien unique,
-éventuellement protégé par mot de passe, qui expire automatiquement. Aucun compte requis pour
-déposer ; un compte gratuit permet de retrouver, prolonger et supprimer ses liens.
+**Partager un fichier avec un lien qui expire, sans serveur à administrer et sans payer d'hébergement.**
+On dépose un fichier (ou un site dans une archive `.zip`), on reçoit un lien, on peut le protéger par
+mot de passe, et il cesse de fonctionner à la date choisie. Pas de compte nécessaire pour déposer.
+Avec un compte gratuit, on retrouve ses liens dans un tableau de bord et on peut les prolonger ou les supprimer.
 
-🌐 Démo publique : **https://afindrafindrao.nikita-andrianaritsalama.workers.dev**
+Démo publique : https://afindrafindrao.nikita-andrianaritsalama.workers.dev
 
 ## Fonctionnalités
 
-- Dépôt d'un fichier unique (25 Mo max) ou d'un site `.zip` servi sur `/s/<slug>/`
-- Aperçu inline : PDF, images (avec visionneuse zoom/déplacement), HTML, texte — sites uploadés servis en **CSP sandbox** (origine opaque)
-- Lien **scellé** par mot de passe : vérification côté serveur, cookie de déverrouillage HMAC
-- Expiration automatique : 24 h ou 7 j (gratuit) · 30 j et sans expiration (Pro)
-- Comptes : inscription/connexion, tableau de bord avec copie de lien, prolongation +24 h, suppression
-- Bundles multi-fichiers : page dédiée avec aperçu texte/image, copie de texte et téléchargement zip complet
-- Upload direct depuis l'accueil **et** le tableau de bord (même composant)
+- Dépôt d'un fichier unique (25 Mo maximum) ou d'un site `.zip` servi sur `/s/<slug>/`
+- Aperçu dans le navigateur : PDF, images (visionneuse avec zoom et déplacement), HTML, texte. Le contenu déposé est servi en sandbox CSP, sans accès à l'origine du site
+- Lien protégé par mot de passe, vérifié côté serveur, avec cookie de déverrouillage signé
+- Expiration automatique : 24 h et 7 j en gratuit, 30 j et sans expiration en Pro
+- Comptes : inscription, connexion, tableau de bord (copier le lien, prolonger de 24 h, supprimer)
+- Bundles multi-fichiers : page dédiée avec aperçu du texte et des images, copie de texte, téléchargement en un seul zip
+- Le même composant de dépôt sur la page d'accueil et dans le tableau de bord
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U[Navigateur] --> W[Astro SSR — Worker Cloudflare]
-    W --> DB[(D1 — SQLite<br/>partages, utilisateurs, sessions, rate limits)]
-    W --> R2[(R2 — stockage objet<br/>fichiers + sites extraits)]
+    U[Navigateur] --> W[Astro SSR sur Worker Cloudflare]
+    W --> DB[(D1 SQLite : partages, utilisateurs, sessions, limites)]
+    W --> R2[(R2, stockage objet : fichiers et sites extraits)]
     W -->|bundles multi-fichiers| EXT[Worker bundle externe]
-    W --> KV[(KV — sessions Astro)]
+    W --> KV[(KV : sessions Astro)]
 ```
 
-- **Calcul** : un Worker Cloudflare exécute l'application Astro en SSR (pages + API), à l'edge, sans serveur.
-- **Données** : D1 (SQLite serverless) pour les métadonnées ; R2 pour les fichiers, compatible API S3, egress gratuit.
-- **Choix techniques documentés** dans [`docs/veille-technologique.md`](docs/veille-technologique.md) (comparaison Cloudflare / AWS / Azure).
+Un seul Worker fait tourner les pages et l'API. D1 garde les métadonnées, R2 garde les fichiers.
+Le dossier de veille explique pourquoi on a choisi Cloudflare plutôt qu'AWS ou Azure :
+[`docs/veille-technologique.md`](docs/veille-technologique.md).
 
-## Stack
+## Stack technique
 
 | Couche | Technologie |
 |---|---|
-| Framework | Astro 7 (SSR) + adapter `@astrojs/cloudflare` |
-| Langage | TypeScript (strict) |
-| Calcul | Cloudflare Workers (isolates V8) |
+| Framework | Astro 7 en SSR, adapter `@astrojs/cloudflare` |
+| Langage | TypeScript, mode strict |
+| Calcul | Cloudflare Workers |
 | Base de données | Cloudflare D1 (SQLite) |
 | Stockage | Cloudflare R2 |
-| Tests | Vitest (61 tests d'intégration HTTP sur seam D1/R2 mocké) |
-| Décompression | fflate (zip) |
+| Décompression des zip | fflate |
+| Tests | Vitest, 61 tests d'intégration sur un mock D1 et R2 |
 
 ## Démarrage rapide
 
-Prérequis : Node.js 22+, un compte Cloudflare (plan gratuit suffit).
+Il faut Node.js 22+, un compte Cloudflare (le plan gratuit suffit) et quelques minutes.
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # puis générer un secret : openssl rand -hex 32
-# coller la valeur dans .dev.vars : SESSION_SECRET=<valeur>
+cp .dev.vars.example .dev.vars
+```
 
-# Base locale (D1 simulée) puis migrations
+Puis générer un secret et le coller dans `.dev.vars` à la place du texte d'exemple :
+
+```bash
+openssl rand -hex 32
+# .dev.vars : SESSION_SECRET=<valeur générée>
+```
+
+Ensuite, créer la base locale et lancer le site :
+
+```bash
 npx wrangler d1 migrations apply afindrafindrao-db --local
-
 npm run dev        # http://localhost:4321
 ```
 
-Alternative avec Docker (bindings simulés, état éphémère) :
+Alternative avec Docker, pour une démo rapide avec D1 et R2 simulés :
 
 ```bash
 export SESSION_SECRET=$(openssl rand -hex 32)
 docker compose up --build
-# puis, dans un autre terminal : migrations locales dans le conteneur
 docker compose exec app npx wrangler d1 migrations apply afindrafindrao-db --local
 ```
 
@@ -83,84 +90,91 @@ docker compose exec app npx wrangler d1 migrations apply afindrafindrao-db --loc
 bash scripts/deploy.sh
 ```
 
-Le script applique les migrations distantes **avant** le code (les endpoints de throttling
-lisent la table `rate_limits`), vérifie le secret `SESSION_SECRET`, builde puis déploie.
-Rollback : `npx wrangler rollback` (versions immuables).
+Le script suit l'ordre qui compte : migrations distantes d'abord (la table `rate_limits` doit exister
+avant que le code de limitation ne tourne), vérification du secret `SESSION_SECRET`, build, puis déploiement.
+Chaque déploiement est une version immuable, donc `npx wrangler rollback` revient à la précédente en quelques secondes.
 
-## Tests et qualité
+## Tests
 
 ```bash
-npm test            # 61 tests (Vitest) — intégration HTTP complète sur mock D1/R2
-npm run typecheck   # tsc --noEmit
-npm run build       # astro build
+npm test            # 61 tests Vitest, intégration HTTP complète sur mock D1/R2
+npm run typecheck   # vérification TypeScript
+npm run build       # build Astro
 ```
+
+Les tests passent par les vrais handlers HTTP (dépôt, déverrouillage, aperçu, authentification,
+suppression) avec une base et un stockage en mémoire qui respectent les contraintes uniques et la
+pagination des listings. C'est là que la chasse aux collisions de slug et aux objets orphelins se fait.
 
 ## API
 
-Documentation OpenAPI complète : [`docs/api/openapi.yaml`](docs/api/openapi.yaml)
-(chargeable dans Swagger UI / Redoc).
+La spécification complète est dans [`docs/api/openapi.yaml`](docs/api/openapi.yaml), au format OpenAPI 3.1.
+Elle se charge directement dans Swagger UI ou Redoc.
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| `POST` | `/api/deploy` | Déposer un fichier / site `.zip` (multipart) |
-| `POST` | `/api/unlock/{id}` | Déverrouiller un partage protégé (cookie HMAC) |
-| `GET` | `/api/preview/{id}` | Aperçu inline d'un fichier |
-| `GET` | `/download/{id}` | Télécharger le fichier original |
+| `POST` | `/api/deploy` | Déposer un fichier ou un site `.zip` |
+| `POST` | `/api/unlock/{id}` | Déverrouiller un partage protégé |
+| `GET` | `/api/preview/{id}` | Aperçu en ligne d'un fichier |
+| `GET` | `/download/{id}` | Télécharger le fichier d'origine |
 | `GET` | `/s/{slug}/{path}` | Servir un site statique déposé |
-| `PATCH` / `DELETE` | `/api/deployments/{id}` | Prolonger (+24 h) / supprimer (session ou jeton de gestion) |
-| `POST` | `/api/auth/register` · `/login` · `/logout` | Comptes et session |
-| `GET` | `/api/bundle-file?u=…` | Proxy d'aperçu des fichiers de bundles (hôte allowlisté) |
+| `PATCH` | `/api/deployments/{id}` | Prolonger un partage de 24 h |
+| `DELETE` | `/api/deployments/{id}` | Supprimer un partage et ses fichiers |
+| `POST` | `/api/auth/register` | Créer un compte |
+| `POST` | `/api/auth/login` | Se connecter |
+| `POST` | `/api/auth/logout` | Se déconnecter |
+| `GET` | `/api/bundle-file?u=…` | Servir un fichier de bundle pour l'aperçu |
 | `GET` | `/bundle/{id}` | Page d'un bundle multi-fichiers |
 
-## Sécurité
+## Sécurité, en résumé
 
-- Mots de passe hachés **PBKDF2-SHA256** (100 000 itérations, compteur stocké par enregistrement) ; jetons et tokens de gestion stockés uniquement sous forme de hachés SHA-256, comparaisons à temps constant.
-- Secret de déverrouillage **sans valeur de repli** : sans `SESSION_SECRET`, le gate échoue fermé plutôt que d'accepter un secret public.
-- Cookies `HttpOnly; Secure; SameSite=Lax` ; contenu uploadé servi avec `sandbox allow-scripts` (sans `allow-same-origin`) pour empêcher tout XSS stocké vers l'origine de l'application.
-- Anti-abus : limites zip (1000 entrées, 100 Mo décompressés), rejet des traversals, types de contenu déduits de l'extension (jamais du type client), rate limiting D1 sur login/register/unlock/deploy.
-- Expirations 30 j / sans expiration réservées aux comptes **Pro** (`users.plan`), contrôlées côté serveur (`403 PRO_REQUIRED`).
+Les mots de passe sont hachés avec PBKDF2-SHA256 (100 000 itérations, le compteur est stocké avec le haché).
+Les jetons de session et de gestion ne sont jamais stockés en clair, seulement leur haché SHA-256, et les
+comparaisons se font à temps constant. Le secret qui signe les cookies de déverrouillage n'a pas de valeur
+de repli : s'il manque, le gate refuse au lieu de faire confiance à un secret connu. Les cookies partent en
+`HttpOnly`, `Secure` et `SameSite=Lax`. Le contenu déposé est servi en sandbox CSP sans `allow-same-origin`,
+donc un site uploadé ne peut pas lire les cookies du visiteur ni appeler l'API en son nom. Les zip sont
+bornés (1000 entrées, 100 Mo décompressés) et les chemins qui traversent hors du dépôt sont rejetés.
+Connexion, inscription, déverrouillage et dépôt sont limités en débit. Les expirations 30 jours et sans
+expiration sont réservées aux comptes Pro, et ce contrôle se fait côté serveur, pas seulement dans l'interface.
 
 ## Limites connues
 
-- Plan gratuit Cloudflare : 100 000 requêtes/jour, 10 ms de CPU/requête, 10 Go R2, 5 Go D1 — suffisant pour la démo, à surveiller en charge réelle.
-- Les bundles multi-fichiers passent par un worker externe distinct ; le cœur de l'app (partages uniques) est entièrement natif Cloudflare.
-- Pas de purge cron : les partages expirés sont purgés paresseusement au premier accès (réponse 410).
+Le plan gratuit de Cloudflare donne 100 000 requêtes par jour, 10 millisecondes de CPU par requête, 10 Go sur
+R2 et 5 Go sur D1. C'est confortable pour une démo et pour un petit service, et c'est le plafond à surveiller
+si le trafic grimpe. Les bundles multi-fichiers passent par un worker externe séparé, parce qu'ils existaient
+avant le reste. Les partages expirés sont purgés au premier accès plutôt que par une tâche planifiée.
 
 ## Structure du dépôt
 
 ```
 src/
-  components/   DeployUploader (composant d'upload partagé accueil/dashboard), HeroAscii
+  components/   DeployUploader (dépôt partagé accueil et dashboard), HeroAscii
   layouts/      BaseLayout
   lib/          security, auth, shares, archive, slug, rate-limit, cf-env, storage
   pages/
     api/        deploy, unlock, preview, deployments, auth, bundle-file
-    bundle/  s/  d/  download/     pages de consultation des partages
+    bundle/  s/  d/  download/     consultation des partages
     index.astro  dashboard.astro  connexion.astro  inscription.astro
-migrations/     schéma D1 (0001 partages → 0004 plan utilisateur)
-tests/          61 tests Vitest + mock D1/R2 (helpers/mock-cf-env.ts)
-docs/           veille, API OpenAPI, article, script démo, branding
+migrations/     schéma D1, de 0001 (partages) à 0004 (plan utilisateur)
+tests/          tests Vitest et mock D1/R2 (helpers/mock-cf-env.ts)
+docs/           veille, OpenAPI, article, script vidéo, branding, PDF
 scripts/        deploy.sh
-docker-compose.yml / Dockerfile   démo locale conteneurisée
+Dockerfile / docker-compose.yml   démo locale en conteneur
 ```
 
-## Démos et documents du projet
+## Documents du projet
 
-- 📄 [Fiche de veille technologique](docs/veille-technologique.md) — état de l'art serverless, comparaison Cloudflare/AWS/Azure
-- 📖 [Article tutoriel](docs/article-blog.md) — déployer une app serverless complète pour 0 €
-- 🎬 [Script de la vidéo de démonstration](docs/demo-video.md) (3–5 min)
-- 🎨 [Charte graphique](docs/branding/charte-graphique.md) · [planche de marque](docs/branding/brand-board.html) · [bannière](docs/branding/banner.svg)
+- [Fiche de veille technologique](docs/veille-technologique.md) : état de l'art serverless et comparaison Cloudflare, AWS et Azure
+- [Article tutoriel](docs/article-blog.md) : héberger une application complète pour 0 €, avec les erreurs à éviter
+- [Script de la vidéo de démonstration](docs/demo-video.md) : déroulé minute par minute pour une vidéo de 3 à 5 minutes
+- [Charte graphique](docs/branding/charte-graphique.md), [planche de marque](docs/branding/brand-board.html) et [bannière](docs/branding/banner.svg)
+- Versions PDF de chaque catégorie dans [`docs/pdf/`](docs/pdf/)
 
 ## Équipe
 
-| Membre | Rôle |
-|---|---|
-| [Nom Prénom] | Développement backend / infrastructure |
-| [Nom Prénom] | Frontend / UX |
-| [Nom Prénom] | Tests, documentation, veille |
-
-*(à compléter)*
+Afindrafindrao est le projet de l'équipe Afindrafindrao. Conception, développement, tests, documentation et présentations sont assurés par l'équipe, du premier commit à la démonstration.
 
 ## Licence
 
-Projet réalisé dans un cadre académique — tous droits réservés à l'équipe. Réutilisation sur demande.
+Projet académique de l'équipe Afindrafindrao. Réutilisation sur demande auprès de l'équipe.

@@ -1,85 +1,63 @@
-# Charte graphique — Afindrafindrao
+# Charte graphique : Afindrafindrao
 
-**Baseline :** « Liens scellés et éphémères »
-**Univers :** *Courier Dispatch & Sealed Parcel* — papier d'archive, encre noire, cire vermillon.
-**Planche visuelle :** [brand-board.html](brand-board.html) · **Bannière du dépôt :** [banner.svg](banner.svg)
+**Baseline :** liens scellés et éphémères.
+**Univers :** un bureau d'expédition. Papier d'archive en fond, encre noire pour le texte, un vermillon de cire pour les sceaux et les actions.
+**Documents visuels :** [planche de marque](brand-board.html) et [bannière du dépôt](banner.svg).
 
-## 1. Logo
+## 1. Le logo
 
-Quatre propositions existent dans `public/logos/` ; la version retenue pour le produit est
-**logo-1-sealed-link.svg** (utilisée en en-tête, pied de page et favicon) : deux maillons
-entrelacés, l'un encre, l'autre vermillon — le lien scellé.
+Le logo que le site utilise partout (en-tête, pied de page, favicon) est `logo-1-sealed-link.svg` : deux maillons entrelacés, un encre, un vermillon. C'est le lien qu'on scelle, et il se reconnaît en petit comme en grand.
 
 | Variante | Fichier | Usage |
 |---|---|---|
-| Lien scellé (principal) | `logo-1-sealed-link.svg` | En-tête du site, favicon, documents |
-| Cachet de cire | `logo-2-wax-seal-a.svg` | Média ponctuel, réseaux sociaux |
+| Lien scellé, version principale | `logo-1-sealed-link.svg` | En-tête du site, favicon, documents |
+| Cachet de cire | `logo-2-wax-seal-a.svg` | Visuels ponctuels, réseaux sociaux |
 | Pli éphémère | `logo-3-ephemeral-fold.svg` | Habillage, déclinaison secondaire |
-| Monogramme AF | `logo-4-monogram-af.svg` | Avatar, usages carrés contraints |
+| Monogramme AF | `logo-4-monogram-af.svg` | Avatars, emplacements carrés contraints |
 
-Règles : zone de protection = hauteur d'un maillon de chaque côté ; taille minimale 24 px en
-numérique ; fond papier ou blanc uniquement ; jamais de déformation, rotation, recoloration
-hors palette, ni ajout d'ombre.
+Quelques règles simples : garder un espace libre autour du symbole (au moins la hauteur d'un maillon), ne jamais le déformer ni le tourner, ne le poser que sur fond papier ou blanc, et ne pas changer ses couleurs. En dessous de 24 px, préférer le monogramme.
 
-## 2. Couleurs
+## 2. Les couleurs
 
-Tokens du thème (`src/styles/global.css`, section `@theme`) — toute couleur passe par un token :
+Toutes les couleurs du site passent par les tokens du thème, dans `src/styles/global.css`. On ne pose pas de valeur en dur dans les composants.
 
-| Token | Hex | Rôle |
+| Token | Hex | À quoi il sert |
 |---|---|---|
-| `--color-paper` | `#F7F5F0` | Fond principal (papier) |
+| `--color-paper` | `#F7F5F0` | Fond des pages |
 | `--color-surface` | `#FFFFFF` | Cartes, panneaux, zones de dépôt |
 | `--color-subtle` | `#EFECE6` | Fonds secondaires, badges |
-| `--color-ink` | `#141413` | Texte principal, bordures actives |
+| `--color-ink` | `#141413` | Texte courant, bordures actives |
 | `--color-muted` | `#5C5A55` | Texte secondaire, métadonnées |
-| `--color-seal` | `#D9381E` | Vermillon : accent, action principale, focus |
-| `--color-seal-hover` | `#B82B14` | Survol du vermillon ; **texte rouge sur papier** (contraste AA) |
-| `--color-verified` | `#15803D` | Statut « lien prêt », états de succès |
+| `--color-seal` | `#D9381E` | Le vermillon : action principale, focus, accents |
+| `--color-seal-hover` | `#B82B14` | Survol des boutons, et tout texte rouge en petit corps |
+| `--color-verified` | `#15803D` | Succès, lien prêt à partager |
 | `--color-expiring` | `#B45309` | Avertissement d'expiration proche |
-| `--color-hairline` | `#DCD7CE` | Filets et bordures 1 px |
+| `--color-hairline` | `#DCD7CE` | Filets et bordures de 1 px |
 
-Règles : vermillon réservé à l'action primaire, au focus et aux états ; éviter les grandes
-surfaces rouges. Petit texte rouge toujours en `--color-seal-hover` (le `#D9381E` n'atteint que
-≈4,25:1 sur papier, insuffisant en petit corps). Aucun dégradé violet-bleu, aucune couleur hors
-tokens.
+Le vermillon doit rester rare : un bouton, un focus, un état. Posé en grandes surfaces, il perd son effet et fatigue l'œil. Et en petit texte sur papier, le `#D9381E` n'atteint qu'environ 4,25:1, insuffisant pour le corps courant : on prend alors le `#B82B14`, qui passe le contraste AA. Pas de dégradés, pas de couleurs inventées hors de cette liste.
 
-## 3. Typographies
+## 3. Les typographies
 
-| Rôle | Police | Usage |
+| Rôle | Police | Où elle s'utilise |
 |---|---|---|
-| Titres (`--font-display`) | **Bricolage Grotesque** 600–800 | Titres de pages et de sections uniquement |
-| Texte (`--font-sans`) | **Source Sans 3** 400/600/700 | Corps, formulaires, boutons, navigation |
-| Données (`--font-mono`) | **JetBrains Mono** | Slugs, tailles, code, identifiants — jamais pour les libellés |
+| Titres (`--font-display`) | **Bricolage Grotesque** (600 à 800) | Titres de pages et de sections |
+| Texte (`--font-sans`) | **Source Sans 3** (400, 600, 700) | Corps, formulaires, boutons, navigation |
+| Données (`--font-mono`) | **JetBrains Mono** | Slugs, tailles de fichiers, code, identifiants |
 
-Interdits : libellés en capitales suivies ; plus de trois graisses en texte courant ; mono sur
-les boutons ou les libellés de champs.
+La chasse fixe est réservée aux données. Dès qu'un libellé, un bouton ou un titre s'y met, on redescend en Source Sans 3 ou en Bricolage. Pas de capitales suivies sur les libellés : casse phrase, toujours.
 
 ## 4. Formes et surfaces
 
-- Bordures 1 px `--color-hairline` ; ombres quasi nulles (« pas de fantôme »), `shadow-xs` maximum sur les cartes d'action.
-- Rayons : 12 px pour les cartes et panneaux, 6 px pour les contrôles, pilules réservées aux badges.
-- Conteneur principal centré (`max-w-6xl`), gouttières croissantes sur grand écran.
-- Icônes Lucide, trait uniforme, jamais d'emoji comme icône.
+Les cartes reposent sur une bordure d'un pixel en `--color-hairline`, avec une ombre à peine marquée. Les rayons sont de 12 px pour les cartes et panneaux, 6 px pour les contrôles, et la pilule reste réservée aux badges. Le contenu tient dans un conteneur centré de 1152 px maximum ; sur grand écran, ce sont les marges qui grandissent, pas les lignes de texte. Les icônes viennent de Lucide, avec un trait constant. Jamais d'emoji pour figurer une icône.
 
-## 5. Ton et écriture
+## 5. Le ton
 
-Français, phrases courtes et directes, casse phrase (première lettre capitale, libellés compris).
-L'interface parle d'expédition : *déposer, sceller, lier, expirer*. Pas de superlatifs marketing
-non prouvés ; les métriques affichées sont celles du produit (taille, expiration mesurée).
+L'interface parle français, en phrases courtes : déposer, sceller, lier, expirer. On dit ce que le produit fait, sans superlatifs. Les seuls chiffres affichés sont ceux du service lui-même : taille du fichier, date d'expiration, nombre de vues. Si une information est inconnue, on ne l'invente pas.
 
-## 6. Interactions
+## 6. Les interactions
 
-- Focus visible : anneau 2 px vermillon décalé de 2 px, instantané.
-- Survol de l'action primaire : `--color-seal-hover` ; activation : compression légère (`scale .98`), désactivée en `prefers-reduced-motion`.
-- États par défaut à prévoir pour tout contrôle : repos, survol, focus, actif, désactivé (opacité .6), erreur annoncée (`role="alert"`).
-- Cibles tactiles ≥ 44 px.
+Le focus se voit toujours : un anneau vermillon de 2 px, décalé de 2 px, qui apparaît immédiatement. Au survol, le bouton principal passe en `--color-seal-hover`. Les états à prévoir pour chaque contrôle sont le repos, le survol, le focus, l'activation, l'état désactivé et l'erreur, annoncée avec `role="alert"`. Les zones tactiles font au moins 44 px. En `prefers-reduced-motion`, les transitions se coupent.
 
-## 7. Équipe (présentation)
+## 7. L'équipe
 
-| Membre | Rôle | Contact |
-|---|---|---|
-| [Nom Prénom] | Backend / infrastructure Cloudflare | [à compléter] |
-| [Nom Prénom] | Frontend / UX / branding | [à compléter] |
-| [Nom Prénom] | Tests / documentation / veille | [à compléter] |
-
-*Photo de classe et coordonnées à ajouter par l'équipe.*
+Afindrafindrao est le projet de l'équipe Afindrafindrao. Elle couvre la conception, le développement, les tests, la documentation et les présentations, du premier commit à la démonstration.

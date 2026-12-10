@@ -1,34 +1,25 @@
 ---
-title: "Héberger une application complète pour 0 € : fichiers, comptes et liens protégés sur Cloudflare Workers"
+title: "Servir des fichiers pour 0 € : ce qu'on a appris en déployant Afindrafindrao sur Cloudflare"
 published: false
-description: "Comment Afindrafindrao — une plateforme de partage de fichiers éphémères — tient entièrement dans les quotas gratuits de Cloudflare : Workers, D1, R2, zéro egress, zéro serveur."
+description: "Notre service de partage de fichiers tient entièrement dans les quotas gratuits de Cloudflare. Retour sur l'architecture, et trois erreurs qu'on a failli livrer."
 tags: serverless, cloudflare, astro, tutorial
-# À publier sur Dev.to / Medium / LinkedIn. Retirer ce bloc de métadonnées si la plateforme ne le gère pas.
+# À publier sur Dev.to / Medium / LinkedIn. Retirer ce bloc si la plateforme ne le gère pas.
 ---
 
-# Héberger une application complète pour 0 € : retour d'expérience serverless
+# Servir des fichiers pour 0 € : ce qu'on a appris en déployant Afindrafindrao sur Cloudflare
 
-Partager un fichier avec un lien qui expire, protégé par mot de passe, sans payer un serveur :
-c'est exactement ce que fait **Afindrafindrao**, et c'est entièrement hébergé dans les quotas
-gratuits de Cloudflare. Voici comment — architecture, pièges réels rencontrés, et le code qui compte.
+On voulait un service simple : déposer un fichier, obtenir un lien, le lien expire au bout de quelques jours, et si on a mis un mot de passe, personne ne peut ouvrir le fichier sans lui. Pas de budget serveur, pas de carte bancaire à donner. On a construit Afindrafindrao sur Cloudflare Workers, avec D1 pour les métadonnées et R2 pour les fichiers. Tout tient dans le plan gratuit. Cet article raconte comment, et surtout les trois erreurs qu'on a failli livrer en production. Elles auraient été embêtantes.
 
-## L'architecture en une phrase
+## Le principe tient en trois services
 
-Un seul Worker Astro (SSR) sert les pages et l'API ; **D1** (SQLite) garde les métadonnées des
-partages et des comptes ; **R2** stocke les fichiers. Pas de conteneur, pas de VPS, pas de base
-à administrer — et surtout : **les téléchargements ne coûtent rien en bande passante**, le poste
-qui aurait fait exploser la facture chez un hyperscaler pour un service de partage de fichiers.
-
-## Les trois bindings qui changent tout
-
-Dans `wrangler.jsonc`, les services sont des *bindings* typés, pas des URLs à composer :
+Un seul Worker Astro sert les pages et l'API. D1 (SQLite) garde la liste des partages, les comptes et les sessions. R2 stocke les fichiers eux-mêmes. Les services se déclarent dans `wrangler.jsonc`, et le Workers les reçoit comme des objets typés, pas comme des URL à construire :
 
 ```jsonc
 "r2_buckets": [{ "binding": "SHARES_BUCKET", "bucket_name": "afindrafindrao-shares" }],
 "d1_databases": [{ "binding": "DB", "database_name": "afindrafindrao-db", "database_id": "…" }]
 ```
 
-Côté code, déposer un fichier revient à deux appels :
+Déposer un fichier, c'est alors deux appels :
 
 ```ts
 await env.SHARES_BUCKET.put(`shares/${id}/raw/${file.name}`, buffer);
@@ -37,49 +28,45 @@ await env.DB.prepare(
 ).bind(id, slug, file.name, contentType, file.size, expiresAt).run();
 ```
 
-(sql préparée et *bindée* : jamais de concaténation de chaînes avec des entrées utilisateur.)
+Requête préparée et `bind` des valeurs : jamais de concaténation avec une entrée utilisateur.
 
-## Trois pièges que la gratuité rend visibles
+L'autre raison pour laquelle on est restés chez Cloudflare tient en un mot : l'egress. Servir des fichiers, c'est envoyer des octets chez les destinataires. Chez nous, cette bande passante est gratuite, partout. Chez AWS ou Azure, elle se facture au volume au-delà des quotas. Pour un service de partage, ce n'est pas un détail, c'est le modèle économique.
 
-**1. Un secret « de secours » est un secret public.** Notre premier code utilisait un secret
-HMAC par défaut quand la variable d'environnement manquait : n'importe qui pouvait forger un
-cookie de déverrouillage. Correction : échouer fermé.
+## Erreur n°1 : le secret « au cas où »
+
+Notre cookie de déverrouillage est signé en HMAC avec un secret d'environnement. Dans une première version, si le secret manquait, le code retombait sur une valeur codée en dur dans le dépôt. Pratique en développement local. Sauf que ce secret était public, donc n'importe qui pouvait forger un cookie valide et ouvrir n'importe quel partage protégé.
+
+La correction tient en une ligne, et elle part dans l'autre sens : quand le secret est absent, on refuse de signer. En clair comme en vérification.
 
 ```ts
 if (!secret) throw new Error("SESSION_SECRET is not configured");
 ```
 
-**2. Servir du HTML uploadé sur votre propre origine est du XSS stocké.** Un zip malveillant
-déposé par un visiteur voyait son JavaScript s'exécuter avec vos cookies de session. La parade
-sans changer d'origine : `Content-Security-Policy: sandbox allow-scripts` — **sans**
-`allow-same-origin`. Le document tourne alors dans une origine opaque : il ne peut ni lire vos
-cookies, ni appeler vos API authentifiées.
+Un secret de secours dans le code, c'est un secret publié. Si la configuration manque, mieux vaut casser bruyamment en local que servir un gate ouvert en production.
 
-**3. Un zip de 25 Mo peut décompresser à plusieurs Go.** Le plafond sur le fichier compressé ne
-suffit pas : on borne aussi le nombre d'entrées (1000), la taille décompressée totale (100 Mo)
-et chaque entrée, *pendant* le filtrage fflate — avant même d'allouer les octets.
+## Erreur n°2 : servir du HTML uploadé sur notre propre domaine
 
-## Déployer (vraiment) en une commande
+Un site déposé en zip a bien le droit d'exécuter son JavaScript, c'est le principe. Mais servi depuis notre origine, ce JavaScript pouvait lire les cookies de session du visiteur et appeler nos API authentifiées. C'est du XSS stocké, livré clé en main à qui dépose un zip.
+
+On n'a pas changé d'origine. On a ajouté une directive CSP : `sandbox allow-scripts`, et surtout pas `allow-same-origin`. Le document uploadé tourne alors dans une origine opaque. Il peut exécuter ses scripts, mais il ne peut plus toucher à nos cookies, à notre stockage, ni appeler l'API en notre nom. Pour un service qui sert du contenu tiers, ce header vaut de l'or.
+
+## Erreur n°3 : croire qu'un zip de 25 Mo est petit
+
+Borner la taille du fichier envoyé ne borne rien du tout : 25 Mo compressés peuvent contenir des centaines de mégaoctets décompressés. Sur un endpoint anonyme, c'est une décompression en mémoire offerte à tout le réseau.
+
+On borne maintenant à trois endroits : 1000 entrées dans l'archive, 50 Mo par entrée, 100 Mo décompressés au total. Le contrôle se fait pendant le filtrage de fflate, avant même que les octets soient alloués, puis on revérifie sur les tailles réelles une fois l'extraction faite. Les entrées dont le chemin contient `../` ou un antislash de traversal sont rejetées, tout simplement.
+
+## Déployer, dans le bon ordre
 
 ```bash
-npx wrangler secret put SESSION_SECRET   # une fois
+npx wrangler secret put SESSION_SECRET   # une seule fois
 bash scripts/deploy.sh                    # migrations distantes, build, deploy
 ```
 
-L'ordre compte : les migrations D1 d'abord (`rate_limits` doit exister avant que le code de
-throttling ne tourne), le secret avant le premier trafic. Chaque déploiement est une version
-immuable : `wrangler rollback` ramène l'ancienne en quelques secondes.
+L'ordre n'est pas un détail. Notre endpoint de connexion lit une table de limitation de débit : si le code part avant la migration, il répond 500. Migrations d'abord, code ensuite, secret avant le premier trafic. Chaque déploiement est une version immuable, donc revenir en arrière (`wrangler rollback`) prend quelques secondes.
 
-## Leçons
+## Ce qu'on retiendrait
 
-- Le gratuit Cloudflare n'est pas un essai de 12 mois : 100 000 requêtes/jour, 10 Go de stockage
-  objet et 5 Go de SQL serverless, en continu. Pour un projet étudiant ou un MVP, c'est un
-  budget d'hébergement de 0 € *durable*.
-- L'egress gratuit change le modèle économique d'un service de fichiers : c'est lui, plus que le
-  calcul, qui rendait l'équivalent AWS payant pour nous.
-- Serverless ne veut pas dire « sans backend » : il faut toujours borner les entrées, throtller
-  les endpoints d'authentification et traiter le contenu uploadé comme hostile.
+Le gratuit Cloudflare n'est pas un essai déguisé : 100 000 requêtes par jour, 10 Go de stockage objet et 5 Go de base SQL, en continu. Pour un projet étudiant ou un premier produit, ça change le calcul. Mais serverless ne dispense pas de réfléchir : borner les entrées, limiter les tentatives sur les formulaires sensibles et traiter tout contenu uploadé comme hostile restent notre travail. La plateforme donne l'infrastructure. La sécurité reste de la plomberie, et elle se vérifie endpoint par endpoint.
 
-Code complet, tests (61, sur seam D1/R2 mocké) et spécification OpenAPI :
-<https://github.com/nirinovich/afindrafindrao> — démo en ligne :
-<https://afindrafindrao.nikita-andrianaritsalama.workers.dev>
+Le code complet est public : https://github.com/nirinovich/afindrafindrao (61 tests d'intégration, spécification OpenAPI, script de déploiement). La démo tourne ici : https://afindrafindrao.nikita-andrianaritsalama.workers.dev

@@ -1,68 +1,62 @@
-# Fiche de veille technologique — Afindrafindrao
+# Fiche de veille technologique : Afindrafindrao
 
-**Projet :** Afindrafindrao — plateforme de partage éphémère de fichiers et de sites statiques, avec liens scellés par mot de passe et expiration automatique.
-**Équipe :** [Nom Prénom — rôle] · [Nom Prénom — rôle] · [Nom Prénom — rôle] *(à compléter)*
-**Date :** 10 décembre 2026 · **Plateforme retenue :** Cloudflare Workers + D1 + R2 (Astro SSR)
+**Projet :** Afindrafindrao, un service de partage de fichiers éphémères. On dépose un fichier ou une archive `.zip` contenant un site, on reçoit un lien, éventuellement protégé par mot de passe, et le lien cesse de fonctionner à la date prévue.
+**Équipe :** Équipe Afindrafindrao
+**Date :** 10 décembre 2026
+**Plateforme retenue :** Cloudflare Workers, D1 et R2, avec Astro en rendu côté serveur (SSR).
 
 ---
 
-## 1. Contexte et problématique
+## 1. Le problème de départ
 
-Partager un prototype, un PDF ou un fichier volumineux par e-mail ou messagerie pose trois problèmes : les pièces jointes sont limitées, les fichiers restent ensuite stockés sans contrôle chez le destinataire, et les solutions « grand public » n'offrent ni expiration automatique ni protection par mot de passe vérifiée côté serveur. Afindrafindrao répond à ce besoin : l'expéditeur dépose un fichier (ou une archive `.zip` contenant un site), reçoit un lien unique, éventuellement protégé par mot de passe, qui expire après 24 h à 30 jours (ou jamais, en offre Pro). Contrainte forte du projet : **héberger cette application complète — interface, API, base de données et stockage de fichiers — sans serveur à administrer et avec un budget de 0 €**, ce qui oriente le choix vers une architecture *serverless*.
+Envoyer un fichier volumineux par messagerie atteint vite ses limites : la pièce jointe est refusée ou tronquée, et le fichier reste ensuite chez le destinataire sans date de fin. Les services grand public règlent une partie du problème, mais rarement l'expiration automatique ni un mot de passe vérifié côté serveur.
 
-## 2. État de l'art
+Notre cahier des charges tenait en quelques lignes. Déposer sans compte. Un lien qui expire tout seul, de 24 h à 7 jours en gratuit, davantage en Pro. Un mot de passe qui bloque vraiment l'aperçu et le téléchargement. Et un budget d'hébergement de zéro euro, sans carte bancaire à l'inscription, parce qu'il s'agit d'un projet étudiant. C'est ce dernier point qui a guidé presque tout le reste : il fallait une plateforme serverless dont l'offre gratuite tienne la route en production de démonstration, pas seulement pendant un essai de douze mois.
 
-Le *serverless* (Function-as-a-Service, popularisé par AWS Lambda en 2014) a d'abord consisté à exécuter du code par événements dans des conteneurs provisionnés à la demande, facturé à la milliseconde. Deux évolutions récentes structurent le marché :
+## 2. Ce qui existe
 
-- **L'*edge computing* natif** : les requêtes sont exécutées au plus près des utilisateurs, dans des *isolates* V8 (JavaScript/TypeScript, WebAssembly) plutôt que dans des conteneurs. Démarrage quasi instantané (pas de *cold start*), réplication mondiale automatique, mais temps CPU alloué par requête plus contraint.
-- **Les données serverless intégrées** : bases SQL serverless répliquées (Cloudflare D1, SQLite à l'edge), stockage objet compatible S3 avec **sortie réseau (egress) gratuite** chez Cloudflare — alors que l'egress reste un poste de coût majeur chez les hyperscalers quand un service sert beaucoup de fichiers en téléchargement, exactement notre cas d'usage.
+Le serverless grand public commence avec AWS Lambda en 2014 : on écrit des fonctions, la plateforme provisionne l'exécution à chaque événement et facture au temps de calcul. Pendant longtemps, ces fonctions tournaient dans des conteneurs par région, avec un temps de démarrage visible sur les requêtes peu fréquentes.
 
-Les frameworks web se sont adaptés : Astro, Next.js ou SvelteKit peuvent rendre leurs pages *à l'edge* (SSR dans le Worker) et se déployer en une commande sur ces plateformes.
+Deux évolutions ont changé la donne. D'abord l'*edge computing* : chez Cloudflare, le code tourne dans des *isolates* V8 au plus près des utilisateurs, sans conteneur à démarrer. Ensuite les données : D1 fournit une base SQLite répliquée à l'edge, et R2 un stockage objet compatible avec l'API S3 dont la sortie réseau (l'*egress*) est gratuite. Ce dernier point compte énormément pour nous. Un service de partage de fichiers passe son temps à renvoyer des octets, donc chez un fournisseur qui facture l'egress, le poste dominant n'est pas le calcul, ce sont les téléchargements. Les frameworks ont suivi : Astro peut rendre ses pages dans le Worker et se déployer en une commande.
 
-## 3. Comparaison des plateformes candidates
+## 3. Comparaison des plateformes
 
-| Critère | **Cloudflare Workers + D1 + R2** | **AWS Lambda + S3 + API Gateway** | **Microsoft Azure Functions + Blob Storage** |
+| Critère | Cloudflare Workers, D1, R2 | AWS Lambda, S3, API Gateway | Azure Functions, Blob Storage |
 |---|---|---|---|
-| Modèle d'exécution | Isolates V8, edge mondial, ~0 cold start | Conteneurs, par région, cold starts possibles | Conteneurs, par région, cold starts possibles |
-| Offre gratuite calcul | **100 000 requêtes/jour, sans limite de durée** [1] | 1 M de requêtes/mois + 400 000 GB-s [4] | Plan Consumption : quota mensuel d'exécutions inclus [6] |
-| Offre gratuite stockage | **R2 : 10 Go-mois/mois, 1 M d'écritures, 10 M de lectures** [3] ; **D1 : 5 Go, 5 M lectures/jour** [2] | S3 : 5 Go (offre nouveaux comptes, limitée dans le temps) [5] | Blob : quelques Go (offre limitée dans le temps) [6] |
-| Egress (sortie réseau) | **Gratuit, sans exception** [1][3] | Facturé au-delà du quota gratuit [5] | Facturé au volume [6] |
-| Temps CPU par requête | 10 ms (gratuit) — contraignant | Secondes (selon mémoire allouée) | Secondes (selon plan) |
-| Déploiement | Une commande (`wrangler deploy`), rollback natif par version | SAM/CDK/Terraform, IAM, VPC : puissant mais complexe | Azure CLI / VS Code, fonctions .NET/Python/JS |
-| Écosystème | JS/TS et WASM natifs, bindings intégrés (D1, R2, KV) | Le plus vaste (200+ services), multi-langages | Fort couplage Microsoft (.NET, Azure AD) |
-| Verrouillage | Bindings D1/KV propriétaires (R2 est compatible API S3) | Élevé, mais briques standard (S3, PostgreSQL RDS) | Moyen à élevé |
+| Exécution | Isolates V8 à l'edge, démarrage quasi instantané | Conteneurs par région, cold starts possibles | Conteneurs par région, cold starts possibles |
+| Calcul gratuit | 100 000 requêtes par jour, durée non facturée [1] | 1 M de requêtes et 400 000 GB-s par mois [4] | Quota mensuel inclus en plan Consumption [6] |
+| Stockage gratuit | R2 : 10 Go-mois et 10 M de lectures par mois [3]. D1 : 5 Go, 5 M de lectures par jour [2] | S3 limité dans le temps pour les nouveaux comptes [5] | Blob limité dans le temps pour les nouveaux comptes [6] |
+| Sortie réseau | Gratuite, partout et toujours [1][3] | Facturée au-delà du quota gratuit [5] | Facturée au volume [6] |
+| Temps CPU par requête | 10 ms en gratuit, c'est court | De l'ordre de la seconde, selon la mémoire | De l'ordre de la seconde, selon le plan |
+| Déploiement | Une commande, rollback par version inclus | SAM, CDK ou Terraform, IAM à configurer | Azure CLI, outillage Microsoft |
+| Écosystème | JavaScript et TypeScript natifs, WebAssembly | Le plus vaste des trois, tous langages | Solide côté .NET et outils Microsoft |
+| Verrouillage | Bindings D1 et KV propriétaires, R2 compatible S3 | Élevé, mais briques standard (S3, bases SQL classiques) | Moyen à élevé |
 
-## 4. Choix retenu : Cloudflare, et pourquoi
+## 4. Pourquoi on a pris Cloudflare
 
-Trois raisons décisives pour un projet étudiant à budget nul :
+**Parce que le gratuit dure.** Les quotas gratuits de Cloudflare ne sont pas une offre de lancement : 100 000 requêtes par jour, 10 Go en stockage objet et 5 Go en base SQL, mois après mois [1][2][3]. Pour un projet étudiant, c'est la différence entre « on verra à la fin de l'essai » et « la démo tourne quand on la présente ».
 
-1. **Une gratuité durable et généreuse.** Le plan gratuit Cloudflare n'est pas une offre d'essai de 12 mois : 100 000 requêtes/jour, 10 Go de stockage R2 et 5 Go de base D1 sont inclus en continu [1][2][3]. De quoi héberger durablement la démonstration sans carte bancaire.
-2. **Zéro coût de sortie réseau.** Un service de partage de fichiers vit de téléchargements : chez AWS ou Azure, chaque Go servi au destinataire est facturé au-delà du quota ; chez Cloudflare, l'egress est gratuit pour Workers, D1 et R2 [1][3]. C'est le poste qui aurait rendu l'hébergement payant chez les concurrents.
-3. **Simplicité d'exploitation.** Une seule stack JavaScript/TypeScript (Astro + Worker), des bindings typés vers D1 (SQLite) et R2, un déploiement atomique avec rollback en une commande, aucun serveur à patcher. Latence réduite par l'exécution à l'edge.
+**Parce que télécharger ne coûte rien.** Tout notre trafic utile sortant, ce sont des fichiers servis à des destinataires. L'egress gratuit supprime la facture qui aurait fini par arriver chez AWS ou Azure dès que le service aurait du succès.
 
-## 5. Avantages pour Afindrafindrao
+**Parce qu'on déploie vite.** Une seule stack TypeScript, Astro pour les pages et l'API, `wrangler deploy` pour mettre en ligne, et la version précédente récupérable en une commande si un déploiement passe mal. On n'a pas de serveur à mettre à jour la nuit, et c'est très bien comme ça pour une équipe de projet.
 
-- **Coût d'exploitation nul** tant que le trafic reste sous les quotas gratuits, avec un palier payant prévisible (5 $/mois) si le projet grandit [1].
-- **Mise à l'échelle automatique** : l'upload, le téléchargement et la génération des aperçus sont sans état ; la plateforme absorbe les pics sans dimensionnement préalable.
-- **Sécurité intégrée** : mots de passe hachés (PBKDF2), cookies `HttpOnly` + `Secure`, limitation de débit des endpoints sensibles, contenu utilisateur servi en sandbox CSP sans accès à l'origine de l'application.
-- **Résilience** : le code est déployé par versions immuables ; un rollback prend quelques secondes.
+## 5. Ce que ça nous apporte au quotidien
 
-## 6. Limites et risques
+Le coût d'hébergement est de zéro euro tant que le trafic reste sous les quotas, avec un palier payant simple derrière (5 dollars par mois, requêtes supplémentaires à 0,30 dollar le million [1]). Les pics de trafic ne demandent aucun dimensionnement : le dépôt, l'aperçu et le téléchargement sont sans état, la plateforme distribue. Côté sécurité, on hérite de bases sérieuses : mots de passe hachés en PBKDF2, cookies `HttpOnly` et `Secure`, limitation du débit sur les pages de connexion et de déverrouillage, et contenu uploadé servi en sandbox CSP pour qu'un site déposé ne puisse pas toucher à notre origine.
 
-- **Temps CPU gratuits très courts (10 ms/requête)** [1] : les traitements lourds (décompression d'archives) ont dû être bornés (limites de taille et de nombre d'entrées) et restent impossibles pour des fichiers volumineux — d'où la limite de 25 Mo par envoi.
-- **Quotas de base de données** : D1 gratuit est plafonné à 5 Go et 10 bases [2] ; les requêtes sont comptées en lignes lues, ce qui impose des requêtes indexées et sobres.
-- **Verrouillage fournisseur** : D1 et les bindings sont spécifiques à Cloudflare ; migrer vers AWS/Azure demanderait de réécrire la couche données (R2, compatible S3, limiterait la casse côté fichiers).
-- **Fonctionnalités avancées absentes du gratuit** : pas de tâche planifiée longue (les purges d'expiration sont paresseuses, à l'accès), pas d'offre Pro facturée (le statut Pro est un champ de données en attente d'un moyen de paiement).
+## 6. Les limites, telles qu'on les a vécues
 
-## Sources citées
+Le temps CPU gratuit est le vrai mur : 10 millisecondes par requête [1]. Notre décompression de zip a dû être bornée dès le départ (1000 entrées, 100 Mo décompressés au maximum), et la limite de 25 Mo par envoi vient en partie de là. D1 compte ses lectures en lignes, donc une requête mal indexée coûte vite cher en quota ; on indexe le slug et la date d'expiration. Le verrouillage est réel : D1 et les bindings sont propres à Cloudflare, migrer coûterait une réécriture de la couche données, même si R2, compatible S3, limiterait les dégâts côté fichiers. Enfin, faute de traitement planifié dans notre architecture, les partages expirés sont purgés au premier accès : le lien répond 410 et les données sont effacées à ce moment là.
 
-1. Cloudflare — *Workers pricing* (plan gratuit : 100 000 requêtes/jour, 10 ms CPU ; egress gratuit) — https://developers.cloudflare.com/workers/platform/pricing/
-2. Cloudflare — *D1 pricing* (5 M lectures/jour, 100 000 écritures/jour, 5 Go en gratuit) — https://developers.cloudflare.com/d1/platform/pricing/
-3. Cloudflare — *R2 pricing* (10 Go-mois, 1 M d'opérations A, 10 M B par mois ; egress gratuit) — https://developers.cloudflare.com/r2/pricing/
-4. AWS — *Lambda pricing* (1 M de requêtes et 400 000 GB-s inclus dans le free tier) — https://aws.amazon.com/lambda/pricing/
-5. AWS — *Amazon S3 pricing* et *Free Tier* — https://aws.amazon.com/s3/pricing/ · https://aws.amazon.com/free/
-6. Microsoft Azure — *Azure Functions pricing* et *Blob Storage pricing* — https://azure.microsoft.com/en-us/pricing/details/functions/ · https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
-7. Astro — *Déployer sur Cloudflare* — https://docs.astro.build/en/guides/deploy/cloudflare/
-8. Cloudflare — *Workers limits* (quotas par plan) — https://developers.cloudflare.com/workers/platform/limits/
+## Sources
 
-*Consultées le 10/12/2026. Les quotas des offres gratuites évoluent ; les valeurs ci-dessus sont celles publiées à cette date.*
+Catalogue des prix et limites, consultés le 10 décembre 2026 ; les quotas des offres gratuites évoluent, ce sont ceux publiés à cette date.
+
+1. Cloudflare, *Workers pricing* : https://developers.cloudflare.com/workers/platform/pricing/
+2. Cloudflare, *D1 pricing* : https://developers.cloudflare.com/d1/platform/pricing/
+3. Cloudflare, *R2 pricing* : https://developers.cloudflare.com/r2/pricing/
+4. AWS, *Lambda pricing* : https://aws.amazon.com/lambda/pricing/
+5. AWS, *S3 pricing* et *Free Tier* : https://aws.amazon.com/s3/pricing/ , https://aws.amazon.com/free/
+6. Microsoft Azure, *Functions pricing* et *Blob Storage pricing* : https://azure.microsoft.com/en-us/pricing/details/functions/ , https://azure.microsoft.com/en-us/pricing/details/storage/blobs/
+7. Astro, *Déployer sur Cloudflare* : https://docs.astro.build/en/guides/deploy/cloudflare/
+8. Cloudflare, *Workers limits* : https://developers.cloudflare.com/workers/platform/limits/
