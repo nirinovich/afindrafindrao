@@ -7,7 +7,7 @@
 ![Astro](https://img.shields.io/badge/Astro-SSR%20sur%20edge-FF5D01?logo=astro&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1%20%2B%20R2-F38020?logo=cloudflare&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-61%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)
 
 **Partager un fichier avec un lien qui expire, sans serveur à administrer et sans payer d'hébergement.**
 On dépose un fichier (ou un site dans une archive `.zip`), on reçoit un lien, on peut le protéger par
@@ -15,6 +15,7 @@ mot de passe, et il cesse de fonctionner à la date choisie. Pas de compte néce
 Avec un compte gratuit, on retrouve ses liens dans un tableau de bord et on peut les prolonger ou les supprimer.
 
 Démo publique : https://afindrafindrao.nikita-andrianaritsalama.workers.dev
+Code source (dépôt public) : https://github.com/nirinovich/afindrafindrao
 
 ## Fonctionnalités
 
@@ -51,7 +52,7 @@ Le dossier de veille explique pourquoi on a choisi Cloudflare plutôt qu'AWS ou 
 | Base de données | Cloudflare D1 (SQLite) |
 | Stockage | Cloudflare R2 |
 | Décompression des zip | fflate |
-| Tests | Vitest, 61 tests d'intégration sur un mock D1 et R2 |
+| Tests | Vitest, 69 tests d'intégration sur un mock D1 et R2 |
 
 ## Démarrage rapide
 
@@ -84,6 +85,8 @@ docker compose up --build
 docker compose exec app npx wrangler d1 migrations apply afindrafindrao-db --local
 ```
 
+Précision sur les deux voies : le script de déploiement ci-dessous est celui qu'on utilise en production, à chaque mise en ligne. Le compose Docker sert à essayer le site en local, avec des bases simulées ; il est fourni tel quel et n'a pas été exécuté sur la machine où ce dépôt a été préparé, faute de Docker installé là-bas. Pour la production, la voie du script est celle qui est prouvée.
+
 ## Déploiement
 
 ```bash
@@ -97,7 +100,7 @@ Chaque déploiement est une version immuable, donc `npx wrangler rollback` revie
 ## Tests
 
 ```bash
-npm test            # 61 tests Vitest, intégration HTTP complète sur mock D1/R2
+npm test            # 69 tests Vitest, intégration HTTP complète sur mock D1/R2
 npm run typecheck   # vérification TypeScript
 npm run build       # build Astro
 ```

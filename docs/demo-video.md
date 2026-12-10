@@ -42,7 +42,7 @@ Action : ouvrir un bundle existant (un JSON et une image), aperçu de l'image av
 
 Écran : le dépôt GitHub, puis le terminal avec `npm test`.
 
-> « Sous le capot, une application Astro rendue directement sur Cloudflare Workers. D1, une base SQLite serverless, garde les partages et les comptes. R2 stocke les fichiers. Le dépôt est public : le code, 61 tests, la documentation de l'API au format OpenAPI, et un script qui déploie en une commande. On a choisi Cloudflare plutôt qu'AWS ou Azure pour deux raisons concrètes : le plan gratuit n'est pas un essai de douze mois, et la bande passante sortante y est gratuite. Pour un service qui sert des fichiers, c'est ce poste-là qui aurait coûté cher ailleurs. »
+> « Sous le capot, une application Astro rendue directement sur Cloudflare Workers. D1, une base SQLite serverless, garde les partages et les comptes. R2 stocke les fichiers. Le dépôt est public : le code, 69 tests, la documentation de l'API au format OpenAPI, et un script qui déploie en une commande. On a choisi Cloudflare plutôt qu'AWS ou Azure pour deux raisons concrètes : le plan gratuit n'est pas un essai de douze mois, et la bande passante sortante y est gratuite. Pour un service qui sert des fichiers, c'est ce poste-là qui aurait coûté cher ailleurs. »
 
 ## 4:15 à 4:30 · Conclusion
 
