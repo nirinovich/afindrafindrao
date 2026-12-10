@@ -14,7 +14,7 @@ const { user = null } = Astro.props;
     <canvas
       id="ascii-hero-canvas"
       aria-hidden="true"
-      class="absolute inset-0 w-full h-full pointer-events-none opacity-90"
+      class="absolute inset-0 w-full h-full pointer-events-none opacity-55"
     ></canvas>
   </div>
 
@@ -33,9 +33,9 @@ const { user = null } = Astro.props;
     <div class="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
       <div class="hidden lg:flex lg:col-span-6 items-end">
         <ul class="max-w-sm space-y-2.5 border border-hairline bg-paper/85 backdrop-blur-sm p-5 text-sm text-ink">
-          <li><span class="text-seal-hover font-semibold">25 Mo</span> par fichier ou archive</li>
-          <li><span class="text-seal-hover font-semibold">Mot de passe</span> vérifié côté serveur</li>
-          <li><span class="text-seal-hover font-semibold">Expiration</span> automatique, de 24 h à 30 j</li>
+          <li><span class="text-seal-hover font-semibold">Sans compte</span> pour commencer, sans carte bancaire</li>
+          <li><span class="text-seal-hover font-semibold">Aperçu direct</span> dans le navigateur, PDF, images et sites .zip</li>
+          <li><span class="text-seal-hover font-semibold">Expiration automatique</span> : 24 h ou 7 j en gratuit, 30 j en Pro</li>
         </ul>
       </div>
       <div class="lg:col-span-6">
@@ -79,9 +79,9 @@ const { user = null } = Astro.props;
 
         <!-- Compact value props below lg (desktop panel is hidden there) -->
         <ul class="lg:hidden mt-6 pt-5 border-t border-hairline space-y-2 text-sm text-ink">
-          <li><span class="text-seal-hover font-semibold">25 Mo</span> par fichier ou archive</li>
-          <li><span class="text-seal-hover font-semibold">Mot de passe</span> vérifié côté serveur</li>
-          <li><span class="text-seal-hover font-semibold">Expiration</span> automatique, de 24 h à 30 j</li>
+          <li><span class="text-seal-hover font-semibold">Sans compte</span> pour commencer, sans carte bancaire</li>
+          <li><span class="text-seal-hover font-semibold">Aperçu direct</span> dans le navigateur, PDF, images et sites .zip</li>
+          <li><span class="text-seal-hover font-semibold">Expiration automatique</span> : 24 h ou 7 j en gratuit, 30 j en Pro</li>
         </ul>
         </div>
       </div>
@@ -106,8 +106,8 @@ const { user = null } = Astro.props;
     let height = 0;
     let cols = 0;
     let rows = 0;
-    const cellW = 8;
-    const cellH = 13;
+    const cellW = 11;
+    const cellH = 16;
     let animId = 0;
     let t = 0;
     let mouseX = 0;
@@ -136,7 +136,7 @@ const { user = null } = Astro.props;
 
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
-      ctx.font = '11px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
+      ctx.font = '14px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
       ctx.textBaseline = "top";
 
       const size = cols * rows;
@@ -153,11 +153,11 @@ const { user = null } = Astro.props;
       const scale = Math.min(cols * (isDesktop ? 0.115 : 0.19), rows * 0.21);
 
       // Subtle ambient topographic ASCII background
-      for (let y = 0; y < rows; y += 2) {
-        for (let x = 0; x < cols; x += 2) {
+      for (let y = 0; y < rows; y += 3) {
+        for (let x = 0; x < cols; x += 3) {
           const w = Math.sin(x * 0.08 + t * 0.5) * Math.cos(y * 0.1 - t * 0.4);
-          if (w > 0.35) {
-            ctx.fillStyle = `rgba(${inkRgb}, 0.11)`;
+          if (w > 0.55) {
+            ctx.fillStyle = `rgba(${inkRgb}, 0.06)`;
             ctx.fillText(w > 0.7 ? ":" : "·", x * cellW, y * cellH);
           }
         }
@@ -257,10 +257,10 @@ const { user = null } = Astro.props;
           if (ch !== " ") {
             const lum = lumBuf[idx];
             if (matBuf[idx] === 2) {
-              const alpha = 0.45 + lum * 0.55;
+              const alpha = 0.32 + lum * 0.42;
               ctx.fillStyle = `rgba(${sealRgb}, ${alpha.toFixed(2)})`;
             } else {
-              const alpha = 0.4 + lum * 0.55;
+              const alpha = 0.22 + lum * 0.38;
               ctx.fillStyle = `rgba(${inkRgb}, ${alpha.toFixed(2)})`;
             }
             ctx.fillText(ch, x * cellW, y * cellH);
@@ -268,7 +268,7 @@ const { user = null } = Astro.props;
         }
       }
 
-      t += 0.025;
+      t += 0.012;
       animId = window.requestAnimationFrame(draw);
     };
 
