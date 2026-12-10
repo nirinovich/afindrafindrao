@@ -1,5 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import ShareUploader from "../components/ShareUploader.astro";
+import { formatBytes } from "../lib/storage";
 import { getCfEnv, type ShareRecord } from "../lib/cf-env";
 import { getCurrentUser } from "../lib/auth";
 
@@ -27,11 +29,6 @@ if (!user) {
   return Astro.redirect("/connexion");
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
-}
 ---
 
 <BaseLayout title="Tableau de bord — Afindrafindrao" activeNav="dashboard" user={user}>
@@ -46,24 +43,28 @@ function formatBytes(bytes: number): string {
         </p>
       </div>
       <a
-        href="/"
-        class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors whitespace-nowrap self-start sm:self-auto"
+        href="#deposer"
+        class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md border border-hairline bg-surface text-sm font-medium text-ink hover:border-ink transition-colors whitespace-nowrap self-start sm:self-auto"
       >
         Nouveau partage
       </a>
     </div>
 
+    <ShareUploader defaultOpen={serverShares.length === 0} />
+
     <p id="dashboard-error" role="alert" class="hidden text-sm text-seal-hover"></p>
+
+    <h2 class="font-display text-lg font-bold text-ink">Mes liens</h2>
 
     <div id="server-deployments-list" class="space-y-3">
       {serverShares.length === 0 ? (
-        <div class="bg-surface border border-hairline rounded-xl p-8 text-center">
-          <p class="text-sm text-muted mb-4">Aucun partage sur votre compte pour le moment.</p>
+        <div id="shares-empty" class="bg-surface border border-hairline rounded-xl p-8 text-center">
+          <p class="text-sm text-muted mb-4">Aucun partage pour le moment. Déposez votre premier fichier ci-dessus.</p>
           <a
-            href="/"
-            class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold"
+            href="#deposer"
+            class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md border border-hairline bg-surface text-sm font-medium text-ink hover:border-ink transition-colors"
           >
-            Envoyer un fichier
+            Déposer un fichier
           </a>
         </div>
       ) : (
@@ -135,14 +136,127 @@ function formatBytes(bytes: number): string {
   </section>
 
   <script>
+    import { formatBytes } from "../lib/storage";
+
     const serverListEl = document.getElementById("server-deployments-list");
     const errorEl = document.getElementById("dashboard-error");
 
     function showError(message: string) {
+      // One visible alert at a time across the uploader and the list actions.
+      document.getElementById("dash-error")?.classList.add("hidden");
       if (!errorEl) return;
       errorEl.textContent = message;
       errorEl.classList.remove("hidden");
     }
+
+    function buildEmptyState(): HTMLElement {
+      const box = document.createElement("div");
+      box.id = "shares-empty";
+      box.className = "bg-surface border border-hairline rounded-xl p-8 text-center";
+      const text = document.createElement("p");
+      text.className = "text-sm text-muted mb-4";
+      text.textContent = "Aucun partage pour le moment. Déposez votre premier fichier ci-dessus.";
+      const link = document.createElement("a");
+      link.href = "#deposer";
+      link.className =
+        "inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md border border-hairline bg-surface text-sm font-medium text-ink hover:border-ink transition-colors";
+      link.textContent = "Déposer un fichier";
+      box.append(text, link);
+      return box;
+    }
+
+    // A share created by the uploader above joins the list immediately,
+    // without a reload. Built with textContent: filename/slug are user data.
+    window.addEventListener("share-created", (e) => {
+      if (!serverListEl) return;
+      const d = (e as CustomEvent).detail as {
+        id: string;
+        slug: string;
+        url: string;
+        expiresAt: string | null;
+        isProtected: boolean;
+        isZipSite: boolean;
+        filename: string;
+        size: number;
+      };
+      const path = (() => {
+        try {
+          return new URL(d.url).pathname;
+        } catch {
+          return d.url;
+        }
+      })();
+
+      const card = document.createElement("div");
+      card.setAttribute("data-share-card", d.id);
+      card.className =
+        "bg-surface border border-hairline rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4";
+
+      const main = document.createElement("div");
+      main.className = "min-w-0";
+
+      const meta = document.createElement("div");
+      meta.className = "flex items-center gap-2 mb-1";
+      const badge = document.createElement("span");
+      badge.className = "px-2 py-0.5 rounded text-xs font-medium bg-subtle text-ink";
+      badge.textContent = d.isProtected ? "Lien scellé" : "Lien public";
+      const size = document.createElement("span");
+      size.className = "text-xs text-muted font-mono";
+      size.textContent = formatBytes(d.size);
+      meta.append(badge, size);
+
+      const link = document.createElement("a");
+      link.href = path;
+      link.className = "font-display font-semibold text-base text-ink hover:underline block truncate";
+      link.textContent = `${d.filename} (${d.slug})`;
+
+      const exp = document.createElement("p");
+      exp.setAttribute("data-exp-label", "");
+      exp.className = "text-xs text-muted mt-0.5";
+      exp.textContent = d.expiresAt
+        ? `Expire le ${new Date(d.expiresAt).toLocaleDateString("fr-FR")}`
+        : "Sans expiration";
+
+      main.append(meta, link, exp);
+
+      const actions = document.createElement("div");
+      actions.className = "flex flex-wrap items-center gap-2 shrink-0";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.dataset.action = "copy";
+      copyBtn.dataset.url = path;
+      copyBtn.className =
+        "inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed";
+      copyBtn.textContent = "Copier le lien";
+
+      const openLink = document.createElement("a");
+      openLink.href = path;
+      openLink.className =
+        "inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-ink hover:border-ink transition-colors";
+      openLink.textContent = "Aperçu";
+
+      const extendBtn = document.createElement("button");
+      extendBtn.type = "button";
+      extendBtn.dataset.action = "extend";
+      extendBtn.dataset.id = d.id;
+      extendBtn.className = copyBtn.className;
+      extendBtn.textContent = "+24h";
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.dataset.action = "delete";
+      deleteBtn.dataset.id = d.id;
+      deleteBtn.className =
+        "inline-flex min-h-11 items-center px-3 py-1.5 rounded-md border border-hairline bg-paper text-xs font-medium text-seal-hover hover:border-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed";
+      deleteBtn.textContent = "Supprimer";
+
+      actions.append(copyBtn, openLink, extendBtn, deleteBtn);
+      card.append(main, actions);
+
+      document.getElementById("shares-empty")?.remove();
+      serverListEl.prepend(card);
+    });
 
     serverListEl?.addEventListener("click", async (e) => {
       const btn = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
@@ -180,6 +294,9 @@ function formatBytes(bytes: number): string {
           const res = await fetch(`/api/deployments/${id}`, { method: "DELETE" });
           if (res.ok || res.status === 404) {
             card?.remove();
+            if (serverListEl && serverListEl.querySelectorAll("[data-share-card]").length === 0) {
+              serverListEl.appendChild(buildEmptyState());
+            }
           } else {
             throw new Error("Échec de la suppression du lien.");
           }

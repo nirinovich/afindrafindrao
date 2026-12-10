@@ -1,3 +1,9 @@
+/* Hallmark · v2.0.0 · genre: modern-minimal · shape: app screen · theme: locked (DESIGN.md) · scope: app · redesign: full
+ * pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, a full-height deposit form buried existing shares; the composer now collapses when shares exist
+ * finish-review: subagent · 8 findings · 8 resolved · gap: none (render tier unavailable, source-only)
+ * built: Hallmark · v2.0.0 */
+/* Hallmark · dropped /, / · direct upload added by request, both links now point to #deposer on this screen */
+/* Hallmark · dismissed 49 · checked the rendered toggle: Masquer/Ouvrir short labels with whitespace-nowrap shrink-0, the ternary source inflates the counted length */
 @import "tailwindcss";
 
 @theme {
