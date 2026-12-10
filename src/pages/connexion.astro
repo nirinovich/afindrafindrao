@@ -64,53 +64,14 @@ export const prerender = false;
   </section>
 
   <script>
-    const form = document.getElementById("login-form") as HTMLFormElement | null;
-    const errorEl = document.getElementById("login-error");
-    const submitBtn = document.getElementById("login-submit") as HTMLButtonElement | null;
-    const emailInput = document.getElementById("email") as HTMLInputElement | null;
-    const passwordInput = document.getElementById("password") as HTMLInputElement | null;
+    import { bindAuthForm } from "../lib/auth-form";
 
-    form?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (errorEl) errorEl.classList.add("hidden");
-      emailInput?.removeAttribute("aria-invalid");
-      passwordInput?.removeAttribute("aria-invalid");
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.setAttribute("aria-busy", "true");
-      }
-      try {
-        const formData = new FormData(form);
-        const res = await fetch("/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: formData.get("email"),
-            password: formData.get("password"),
-          }),
-        });
-        const data = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-        if (res.ok && data.success) {
-          window.location.href = "/dashboard";
-          return;
-        }
-        if (errorEl) {
-          errorEl.textContent = data.error || "Identifiants incorrects.";
-          errorEl.classList.remove("hidden");
-        }
-        emailInput?.setAttribute("aria-invalid", "true");
-        passwordInput?.setAttribute("aria-invalid", "true");
-      } catch {
-        if (errorEl) {
-          errorEl.textContent = "Erreur de connexion. Veuillez réessayer.";
-          errorEl.classList.remove("hidden");
-        }
-      } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.removeAttribute("aria-busy");
-        }
-      }
+    bindAuthForm({
+      formId: "login-form",
+      submitId: "login-submit",
+      errorId: "login-error",
+      endpoint: "/api/auth/login",
+      fallbackError: "Identifiants incorrects.",
     });
   </script>
 </BaseLayout>

@@ -72,7 +72,7 @@ function formatBytes(bytes: number): string {
         </p>
         <a
           href="/"
-          class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+          class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors"
         >
           Créer un nouveau partage
         </a>
@@ -81,11 +81,11 @@ function formatBytes(bytes: number): string {
       <div class="bg-surface border border-hairline rounded-xl p-8 text-center max-w-lg mx-auto">
         <h1 class="font-display text-2xl font-bold text-ink mb-2">Ce partage a expiré</h1>
         <p class="text-sm text-muted mb-6">
-          La durée de validité de ce lien est dépassée et le fichier n'est plus accessible.
+          La durée de validité de ce lien est dépassée et le fichier n’est plus accessible.
         </p>
         <a
           href="/"
-          class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+          class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors"
         >
           Envoyer un autre fichier
         </a>
@@ -143,7 +143,7 @@ function formatBytes(bytes: number): string {
               Contenu protégé par mot de passe
             </h2>
             <p class="text-sm text-muted mb-5">
-              Saisissez le mot de passe pour déverrouiller l'aperçu et le téléchargement.
+              Saisissez le mot de passe pour déverrouiller l’aperçu et le téléchargement.
             </p>
             <form id="unlock-form" data-share-id={share.id} class="space-y-4">
               <div>
@@ -175,8 +175,8 @@ function formatBytes(bytes: number): string {
           <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
             {isImage ? (
               <div id="img-viewer" class="flex flex-col bg-paper/50">
-                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface font-mono text-xs">
-                  <span class="text-muted">Molette pour zoomer · Glisser pour déplacer</span>
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-hairline bg-surface text-xs">
+                  <span class="text-muted">Molette pour zoomer. Glisser pour déplacer.</span>
                   <div class="flex flex-wrap items-center gap-1.5">
                     <button id="zoom-out" type="button" aria-label="Dézoomer" class="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 py-1 border border-hairline bg-paper text-ink hover:border-ink cursor-pointer" title="Dézoomer">−</button>
                     <span id="zoom-level" aria-live="polite" class="px-2 text-ink min-w-[3.5rem] text-center">100%</span>
@@ -262,7 +262,7 @@ function formatBytes(bytes: number): string {
             </p>
             <a
               href={`/download/${share.id}`}
-              class="inline-flex items-center justify-center px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+              class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors"
             >
               Télécharger {share.filename}
             </a>
@@ -271,6 +271,10 @@ function formatBytes(bytes: number): string {
       </div>
     )}
   </section>
+
+  <style>
+    /* Hallmark · waive 28b · preload metadata affiche la première image, lecteur sous la ligne de flottaison · le lecteur vidéo du fichier en partage charge ses métadonnées, sa première image fait office d'affiche */
+  </style>
 
   <script>
     const viewer = document.getElementById("img-viewer");

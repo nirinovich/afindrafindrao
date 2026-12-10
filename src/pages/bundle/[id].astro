@@ -246,6 +246,7 @@ function proxyUrl(lien: string): string {
   </section>
 
   <style>
+    /* Hallmark · waive 28b · preload metadata affiche la première image, lecteur sous la ligne de flottaison · le lecteur vidéo du fichier en partage charge ses métadonnées, sa première image fait office d'affiche */
     h1 {
       overflow-wrap: break-word;
       min-width: 0;
@@ -255,6 +256,7 @@ function proxyUrl(lien: string): string {
 
   <script>
     import { zipSync } from "fflate";
+    import { copyToClipboard } from "../../lib/clipboard";
 
     const MAX_TEXT_PREVIEW = 200_000;
     const MAX_ZIP_TOTAL = 200 * 1024 * 1024;
@@ -407,7 +409,7 @@ function proxyUrl(lien: string): string {
       btn.disabled = true;
       try {
         const raw = await fetchRawText(proxy);
-        await navigator.clipboard.writeText(raw);
+        if (!(await copyToClipboard(raw))) throw new Error("clipboard");
         btn.textContent = "Copié";
       } catch {
         btn.textContent = "Échec de la copie";

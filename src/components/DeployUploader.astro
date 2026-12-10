@@ -68,20 +68,20 @@ const {
     <!-- CLI / Pipe Panel (hidden by default) -->
     <div id="cli-panel" class="hidden space-y-4 animate-enter">
       <p class="text-sm text-muted leading-relaxed">
-        Envoyez le contenu d'un fichier ou la sortie d'une commande depuis votre terminal, sans passer par le navigateur :
+        Envoyez le contenu d’un fichier ou la sortie d’une commande depuis votre terminal, sans passer par le navigateur :
       </p>
       <ol class="space-y-1.5 text-sm text-muted leading-relaxed list-none">
-        <li><span class="font-semibold text-ink">1.</span> Pipez vos données dans <code class="font-mono bg-subtle px-1 text-ink">curl</code> (<code class="font-mono bg-subtle px-1 text-ink">--data-binary @-</code> lit l'entrée standard).</li>
+        <li><span class="font-semibold text-ink">1.</span> Pipez vos données dans <code class="font-mono bg-subtle px-1 text-ink">curl</code> (<code class="font-mono bg-subtle px-1 text-ink">--data-binary @-</code> lit l’entrée standard).</li>
         <li><span class="font-semibold text-ink">2.</span> Le serveur répond avec un lien de téléchargement unique, affiché dans votre terminal.</li>
         <li><span class="font-semibold text-ink">3.</span> Partagez ce lien : le destinataire reçoit vos données telles quelles, en téléchargement direct.</li>
       </ol>
 
       <div class="space-y-2">
-        <p class="text-xs font-semibold text-ink">Du texte ou la sortie d'une commande</p>
+        <p class="text-xs font-semibold text-ink">Du texte ou la sortie d’une commande</p>
         <div class="border border-hairline bg-paper p-3 sm:p-4 text-xs text-ink overflow-x-auto">
           <code id="cli-command">echo "Test depuis le terminal" | curl -s -X POST --data-binary @- "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/cli"</code>
         </div>
-        <p class="text-xs text-muted">Remplacez le <code class="font-mono text-ink">echo</code> par n'importe quelle commande (<code class="font-mono text-ink">cat journal.log</code>, <code class="font-mono text-ink">git log</code>, …).</p>
+        <p class="text-xs text-muted">Remplacez le <code class="font-mono text-ink">echo</code> par n’importe quelle commande (<code class="font-mono text-ink">cat journal.log</code>, <code class="font-mono text-ink">git log</code>, …).</p>
       </div>
 
       <div class="space-y-2">
@@ -101,7 +101,7 @@ const {
 
       <ul class="space-y-1 border-t border-hairline pt-3 text-xs leading-relaxed text-muted list-none">
         <li>Le lien est valable <span class="font-semibold text-ink">1 heure</span> seulement.</li>
-        <li>Le fichier partagé s'appellera <code class="font-mono text-ink">transfert-cli.bin</code> chez le destinataire — pensez à le renommer.</li>
+        <li>Le fichier partagé s’appellera <code class="font-mono text-ink">transfert-cli.bin</code> chez le destinataire. Pensez à le renommer.</li>
         <li>Aucun aperçu : le lien ouvre un téléchargement direct des données envoyées.</li>
         <li>Windows (PowerShell) : préférez <code class="font-mono text-ink">curl.exe --data-binary @fichier</code>, le pipe peut altérer les accents.</li>
       </ul>
@@ -297,6 +297,7 @@ const {
 
 <script>
   import { saveRecentDeployment, formatBytes } from "../lib/storage";
+  import { copyToClipboard } from "../lib/clipboard";
 
   const deployCard = document.getElementById("deploy-card");
   const notifyOnCreate = deployCard?.dataset.notify === "true";
@@ -363,12 +364,8 @@ const {
 
   copyCliBtn?.addEventListener("click", async () => {
     if (!cliCommandEl) return;
-    try {
-      await navigator.clipboard.writeText(cliCommandEl.textContent || "");
-      copyCliBtn.textContent = "Copié";
-    } catch {
-      copyCliBtn.textContent = "Échec de la copie";
-    }
+    const ok = await copyToClipboard(cliCommandEl.textContent || "");
+    copyCliBtn.textContent = ok ? "Copié" : "Échec de la copie";
     setTimeout(() => {
       copyCliBtn.textContent = "Copier la commande";
     }, 1500);
@@ -662,12 +659,8 @@ const {
 
   copyBtn?.addEventListener("click", async () => {
     if (!resultUrlInput) return;
-    try {
-      await navigator.clipboard.writeText(resultUrlInput.value);
-      copyBtn.textContent = "Copié";
-    } catch {
-      copyBtn.textContent = "Échec de la copie";
-    }
+    const ok = await copyToClipboard(resultUrlInput.value);
+    copyBtn.textContent = ok ? "Copié" : "Échec de la copie";
     setTimeout(() => {
       copyBtn.textContent = "Copier";
     }, 1500);
