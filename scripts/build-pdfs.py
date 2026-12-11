@@ -206,6 +206,8 @@ main { max-width: none !important; margin: 0 !important; padding: 0 !important; 
 main h1 { font-size: 28pt !important; }
 h2 { margin: 24px 0 10px !important; }
 .card { break-inside: auto !important; padding: 18px !important; }
+.card.keep { break-inside: avoid !important; }
+.swgroup { break-inside: avoid; }
 .stack { gap: 14px !important; }
 """
 brand_html = md_to_html(charte) + '\n<div class="page-break"></div>\n' + board_body
