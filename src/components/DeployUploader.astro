@@ -79,7 +79,7 @@ const {
       <div class="space-y-2">
         <p class="text-xs font-semibold text-ink">Du texte ou la sortie d’une commande</p>
         <div class="border border-hairline bg-paper p-3 sm:p-4 text-xs text-ink overflow-x-auto">
-          <code id="cli-command">echo "Test depuis le terminal" | curl -s -X POST --data-binary @- "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/cli"</code>
+          <code id="cli-command">echo "Test depuis le terminal" | curl -s -X POST --data-binary @- "https://afindrafindrao.nikita-andrianaritsalama.workers.dev/cli"</code>
         </div>
         <p class="text-xs text-muted">Remplacez le <code class="font-mono text-ink">echo</code> par n’importe quelle commande (<code class="font-mono text-ink">cat journal.log</code>, <code class="font-mono text-ink">git log</code>, …).</p>
       </div>
@@ -87,7 +87,7 @@ const {
       <div class="space-y-2">
         <p class="text-xs font-semibold text-ink">Un fichier entier, texte ou binaire</p>
         <div class="border border-hairline bg-paper p-3 sm:p-4 text-xs text-ink overflow-x-auto">
-          <code>curl -s -X POST --data-binary @mon-fichier.pdf "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev/cli"</code>
+          <code>curl -s -X POST --data-binary @mon-fichier.pdf "https://afindrafindrao.nikita-andrianaritsalama.workers.dev/cli"</code>
         </div>
       </div>
 
@@ -326,7 +326,6 @@ const {
   const openResultLink = document.getElementById("open-result-link") as HTMLAnchorElement | null;
   const copyBtn = document.getElementById("copy-result-btn");
 
-  const API_BASE = "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev";
   const cliPanel = document.getElementById("cli-panel");
   const cliCommandEl = document.getElementById("cli-command");
   const copyCliBtn = document.getElementById("copy-cli-btn");
@@ -571,7 +570,7 @@ const {
         for (const f of selectedFiles) {
           bundleForm.append("fichiers", f);
         }
-        const res = await fetch(`${API_BASE}/bundle`, { method: "POST", body: bundleForm });
+        const res = await fetch("/api/bundle", { method: "POST", body: bundleForm });
         const text = await res.text();
         let bundleUrl = text.trim();
         try {

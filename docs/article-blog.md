@@ -69,4 +69,4 @@ L'ordre n'est pas un détail. Notre endpoint de connexion lit une table de limit
 
 Le gratuit Cloudflare n'est pas un essai déguisé : 100 000 requêtes par jour, 10 Go de stockage objet et 5 Go de base SQL, en continu. Pour un projet étudiant ou un premier produit, ça change le calcul. Mais serverless ne dispense pas de réfléchir : borner les entrées, limiter les tentatives sur les formulaires sensibles et traiter tout contenu uploadé comme hostile restent notre travail. La plateforme donne l'infrastructure. La sécurité reste de la plomberie, et elle se vérifie endpoint par endpoint.
 
-Le code complet est public : https://github.com/nirinovich/afindrafindrao (69 tests d'intégration, spécification OpenAPI, script de déploiement). La démo tourne ici : https://afindrafindrao.nikita-andrianaritsalama.workers.dev
+Le code complet est public : https://github.com/nirinovich/afindrafindrao (70 tests d'intégration, spécification OpenAPI, script de déploiement). La démo tourne ici : https://afindrafindrao.nikita-andrianaritsalama.workers.dev

@@ -1,7 +1,13 @@
 import type { APIRoute } from 'astro';
-import { getCfEnv } from '../../lib/cf-env';
+import { getCfEnv, type CliTransferRecord } from '../../lib/cf-env';
 import { verifyUnlockCookie } from '../../lib/security';
-import { getShareByIdOrSlug, incrementShareViews, purgeIfExpired } from '../../lib/shares';
+import {
+  getShareByIdOrSlug,
+  incrementShareViews,
+  isShareExpired,
+  purgeCliTransfer,
+  purgeIfExpired,
+} from '../../lib/shares';
 
 export const prerender = false;
 
@@ -15,7 +21,30 @@ export const GET: APIRoute = async ({ params, request }) => {
     const env = await getCfEnv();
     const share = await getShareByIdOrSlug(env.DB, id);
     if (!share) {
-      return new Response('Partage introuvable.', { status: 404 });
+      // Repli : transfert CLI (ancien Worker API, même route /download/{code}).
+      const cli = await env.DB.prepare('SELECT * FROM cli_transfers WHERE code = ? LIMIT 1')
+        .bind(id)
+        .first<CliTransferRecord>();
+      if (!cli) {
+        return new Response('Partage introuvable.', { status: 404 });
+      }
+      if (isShareExpired(cli)) {
+        await purgeCliTransfer(env, cli.code).catch(() => {});
+        return new Response('Ce transfert a expiré.', { status: 410 });
+      }
+      const cliObj = await env.SHARES_BUCKET.get(`cli/${cli.code}/file`);
+      if (!cliObj) {
+        return new Response('Fichier introuvable dans le stockage.', { status: 404 });
+      }
+      const cliSafeName = cli.filename.replace(/["\r\n]/g, '_');
+      return new Response(cliObj.body as BodyInit, {
+        status: 200,
+        headers: {
+          'Content-Type': cli.content_type || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${cliSafeName}"`,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
     }
 
     if (await purgeIfExpired(env, share)) {

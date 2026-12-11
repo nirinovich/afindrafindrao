@@ -1,4 +1,5 @@
-import type { CfEnv, ShareRecord } from './cf-env';
+import type { BundleRecord, CfEnv, CliTransferRecord, ShareRecord } from './cf-env';
+import { generateShortCode } from './slug';
 
 /**
  * CSP for user-uploaded HTML/SVG served inline on the app origin.
@@ -145,16 +146,83 @@ export async function getShareByIdOrSlug(
     .first<ShareRecord>();
 }
 
-export async function purgeShareAssets(env: CfEnv, shareId: string): Promise<void> {
+/** Delete every R2 object under a prefix, following list cursors to the end. */
+export async function deleteR2Prefix(env: CfEnv, prefix: string): Promise<void> {
   let cursor: string | undefined;
   do {
-    const listed = await env.SHARES_BUCKET.list({ prefix: `shares/${shareId}/`, cursor });
+    const listed = await env.SHARES_BUCKET.list({ prefix, cursor });
     if (listed.objects.length > 0) {
       await env.SHARES_BUCKET.delete(listed.objects.map((o) => o.key));
     }
     cursor = listed.truncated ? listed.cursor : undefined;
   } while (cursor);
+}
+
+export async function purgeShareAssets(env: CfEnv, shareId: string): Promise<void> {
+  await deleteR2Prefix(env, `shares/${shareId}/`);
   await env.DB.prepare('DELETE FROM shares WHERE id = ?').bind(shareId).run();
+}
+
+export async function purgeBundleAssets(env: CfEnv, bundleId: string): Promise<void> {
+  await deleteR2Prefix(env, `bundles/${bundleId}/`);
+  await env.DB.prepare('DELETE FROM bundle_files WHERE bundle_id = ?').bind(bundleId).run();
+  await env.DB.prepare('DELETE FROM bundles WHERE id = ?').bind(bundleId).run();
+}
+
+export async function purgeCliTransfer(env: CfEnv, code: string): Promise<void> {
+  await deleteR2Prefix(env, `cli/${code}/`);
+  await env.DB.prepare('DELETE FROM cli_transfers WHERE code = ?').bind(code).run();
+}
+
+export interface CreateCliTransferInput {
+  bytes: Uint8Array;
+  filename: string;
+  contentType: string | null;
+  expediteur: string | null;
+  message: string | null;
+  expiresAt: string | null;
+}
+
+/** Store a CLI/legacy-upload transfer in R2 + D1. Returns its short code. */
+export async function createCliTransfer(env: CfEnv, input: CreateCliTransferInput): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = generateShortCode(8);
+    const existing = await env.DB.prepare('SELECT code FROM cli_transfers WHERE code = ? LIMIT 1')
+      .bind(code)
+      .first<{ code: string }>();
+    if (existing) continue;
+    await env.SHARES_BUCKET.put(`cli/${code}/file`, input.bytes, {
+      httpMetadata: { contentType: input.contentType || 'application/octet-stream' },
+    });
+    try {
+      await env.DB.prepare(
+        `INSERT INTO cli_transfers (code, filename, size, content_type, expediteur, message, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          code,
+          input.filename,
+          input.bytes.length,
+          input.contentType,
+          input.expediteur,
+          input.message,
+          input.expiresAt,
+          new Date().toISOString()
+        )
+        .run();
+      return code;
+    } catch (err) {
+      await deleteR2Prefix(env, `cli/${code}/`).catch(() => {});
+      if (/UNIQUE|unique constraint/i.test(err instanceof Error ? err.message : String(err))) continue;
+      throw err;
+    }
+  }
+  throw new Error('Impossible de générer un code de transfert unique.');
+}
+
+export function expiresAtFromMinutes(minutes: number): string | null {
+  if (minutes === 0) return null;
+  return new Date(Date.now() + minutes * 60 * 1000).toISOString();
 }
 
 /** Best-effort view counter; never fails the request it decorates. */
@@ -196,6 +264,39 @@ export async function purgeExpiredShares(
     }
     if (rows.length < batchSize) break;
   }
+
+  // Bundles multi-fichiers (même purge, mêmes lots).
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const { results } = await env.DB.prepare(
+      'SELECT id, expires_at FROM bundles WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?'
+    )
+      .bind(new Date().toISOString(), batchSize)
+      .all<Pick<BundleRecord, 'id' | 'expires_at'>>();
+    const rows = results || [];
+    const expired = rows.filter((r) => isShareExpired(r));
+    for (const row of expired) {
+      await purgeBundleAssets(env, row.id);
+      purged++;
+    }
+    if (rows.length < batchSize) break;
+  }
+
+  // Transferts CLI (même purge, mêmes lots).
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const { results } = await env.DB.prepare(
+      'SELECT code, expires_at FROM cli_transfers WHERE expires_at IS NOT NULL AND expires_at <= ? LIMIT ?'
+    )
+      .bind(new Date().toISOString(), batchSize)
+      .all<Pick<CliTransferRecord, 'code' | 'expires_at'>>();
+    const rows = results || [];
+    const expired = rows.filter((r) => isShareExpired(r));
+    for (const row of expired) {
+      await purgeCliTransfer(env, row.code);
+      purged++;
+    }
+    if (rows.length < batchSize) break;
+  }
+
   return purged;
 }
 

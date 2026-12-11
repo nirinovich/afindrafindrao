@@ -1,4 +1,12 @@
-import type { CfEnv, SessionRecord, ShareRecord, UserRecord } from '../../src/lib/cf-env';
+import type {
+  BundleFileRecord,
+  BundleRecord,
+  CfEnv,
+  CliTransferRecord,
+  SessionRecord,
+  ShareRecord,
+  UserRecord,
+} from '../../src/lib/cf-env';
 
 export interface MockBucketEntry {
   bytes: Uint8Array;
@@ -12,6 +20,9 @@ export interface MockCfEnvHandle {
   users: Map<string, UserRecord>;
   sessions: Map<string, SessionRecord>;
   rateLimits: Map<string, { count: number; window_start: number }>;
+  bundles: Map<string, BundleRecord>;
+  bundleFiles: Map<string, BundleFileRecord>;
+  cliTransfers: Map<string, CliTransferRecord>;
 }
 
 export interface MockCfEnvOptions {
@@ -34,6 +45,9 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
   const users = new Map<string, UserRecord>();
   const sessions = new Map<string, SessionRecord>();
   const rateLimits = new Map<string, { count: number; window_start: number }>();
+  const bundles = new Map<string, BundleRecord>();
+  const bundleFiles = new Map<string, BundleFileRecord>();
+  const cliTransfers = new Map<string, CliTransferRecord>();
   const listPageSize = options.listPageSize ?? Number.POSITIVE_INFINITY;
 
   const env: CfEnv = {
@@ -130,6 +144,18 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
                   }
                   return null;
                 }
+                if (query.includes('FROM bundles WHERE id = ?')) {
+                  const row = bundles.get(values[0] as string);
+                  return row ? ({ ...row } as unknown as T) : null;
+                }
+                if (query.includes('FROM cli_transfers WHERE code = ?')) {
+                  const row = cliTransfers.get(values[0] as string);
+                  return row ? ({ ...row } as unknown as T) : null;
+                }
+                if (query.includes('FROM bundle_files WHERE bundle_id = ?')) {
+                  const row = bundleFiles.get(`${values[0]}/${values[1]}`);
+                  return row ? ({ ...row } as unknown as T) : null;
+                }
                 if (query.includes('WHERE id = ?')) {
                   const row = rows.get(values[0] as string);
                   return row ? (row as unknown as T) : null;
@@ -144,6 +170,20 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
                 return null;
               },
               async all<T = unknown>() {
+                if (query.includes('FROM bundle_files')) {
+                  const bundleId = values[0] as string;
+                  return {
+                    results: Array.from(bundleFiles.values()).filter(
+                      (f) => f.bundle_id === bundleId
+                    ) as unknown as T[],
+                  };
+                }
+                if (query.includes('FROM bundles')) {
+                  return { results: Array.from(bundles.values()) as unknown as T[] };
+                }
+                if (query.includes('FROM cli_transfers')) {
+                  return { results: Array.from(cliTransfers.values()) as unknown as T[] };
+                }
                 if (query.includes('WHERE user_id = ?')) {
                   const userId = values[0] as string;
                   return {
@@ -243,6 +283,45 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
                 } else if (query.startsWith('DELETE FROM shares')) {
                   const [id] = values as [string];
                   rows.delete(id);
+                } else if (query.startsWith('INSERT INTO bundles')) {
+                  const [id, expediteur, message, password_hash, expires_at, created_at] = values as [
+                    string,
+                    string,
+                    string,
+                    string | null,
+                    string | null,
+                    string,
+                  ];
+                  if (bundles.has(id)) throw new Error('UNIQUE constraint failed: bundles.id');
+                  bundles.set(id, { id, expediteur, message, password_hash, expires_at, created_at });
+                } else if (query.startsWith('INSERT INTO bundle_files')) {
+                  const [bundle_id, filename, size] = values as [string, string, number];
+                  bundleFiles.set(`${bundle_id}/${filename}`, { bundle_id, filename, size });
+                } else if (query.startsWith('INSERT INTO cli_transfers')) {
+                  const [code, filename, size, content_type, expediteur, message, expires_at, created_at] =
+                    values as [string, string, number, string | null, string | null, string | null, string | null, string];
+                  if (cliTransfers.has(code)) throw new Error('UNIQUE constraint failed: cli_transfers.code');
+                  cliTransfers.set(code, {
+                    code,
+                    filename,
+                    size,
+                    content_type,
+                    expediteur,
+                    message,
+                    expires_at,
+                    created_at,
+                  });
+                } else if (query.startsWith('DELETE FROM bundle_files')) {
+                  const [bundleId] = values as [string];
+                  for (const k of Array.from(bundleFiles.keys())) {
+                    if (k.startsWith(`${bundleId}/`)) bundleFiles.delete(k);
+                  }
+                } else if (query.startsWith('DELETE FROM bundles')) {
+                  const [id] = values as [string];
+                  bundles.delete(id);
+                } else if (query.startsWith('DELETE FROM cli_transfers')) {
+                  const [code] = values as [string];
+                  cliTransfers.delete(code);
                 }
                 return { success: true };
               },
@@ -253,5 +332,5 @@ export function createMockCfEnvHandle(options: MockCfEnvOptions = {}): MockCfEnv
     },
   };
 
-  return { env, bucket, rows, users, sessions, rateLimits };
+  return { env, bucket, rows, users, sessions, rateLimits, bundles, bundleFiles, cliTransfers };
 }

@@ -181,7 +181,7 @@ paths:
   /download/{id}:
     get:
       tags: [Partages]
-      summary: Téléchargement du fichier original (Content-Disposition attachment)
+      summary: Téléchargement du fichier original (Content-Disposition attachment), avec repli sur les transferts CLI
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       security:
@@ -317,36 +317,159 @@ paths:
                 type: object
                 properties:
                   success: { type: boolean, example: true }
-  /api/bundle-file:
+  /cli:
+    post:
+      tags: [Bundles]
+      summary: Envoyer des données brutes depuis un terminal (curl --data-binary)
+      description: >
+        Le corps brut (POST ou PUT) est stocké tel quel. La réponse est un
+        lien /download/{code} en texte plein, valide 1 h par défaut
+        (paramètre duree en minutes, plafond 7 jours pour les comptes
+        gratuits et anonymes). Paramètres : nom (nom du fichier chez le
+        destinataire, défaut transfert-cli.bin), duree, nom_expediteur,
+        message. Limite : 25 Mo, 30 envois/heure/IP.
+      parameters:
+        - { name: nom, in: query, schema: { type: string } }
+        - { name: duree, in: query, schema: { type: integer, default: 60 } }
+        - { name: nom_expediteur, in: query, schema: { type: string } }
+        - { name: message, in: query, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        '200':
+          description: Lien de téléchargement en texte plein
+          content:
+            text/plain: { schema: { type: string, example: "https://afindrafindrao.nikita-andrianaritsalama.workers.dev/download/ab12cd34\n" } }
+        '400': { description: Flux vide }
+        '413': { description: Fichier trop volumineux (25 Mo maximum) }
+        '429': { description: Trop de tentatives }
+    put:
+      tags: [Bundles]
+      summary: Même chose que POST /cli (compatibilité historique)
+      description: Voir POST /cli.
+      responses:
+        '200': { description: Lien de téléchargement en texte plein }
+  /upload:
+    post:
+      tags: [Bundles]
+      summary: Ancien endpoint d'envoi simple, conservé pour compatibilité
+      description: >
+        Reprend le contrat historique du second Worker fusionné ici :
+        multipart (nom, message, duree en minutes, fichier) vers un
+        transfert téléchargeable via /download/{id}.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichier]
+              properties:
+                nom: { type: string }
+                message: { type: string }
+                duree: { type: integer, default: 60 }
+                fichier: { type: string, format: binary }
+      responses:
+        '200':
+          description: Transfert créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  succes: { type: boolean, example: true }
+                  id: { type: string }
+                  lien: { type: string, format: uri }
+                  expireDansMinutes: { type: integer }
+        '400': { description: Aucun fichier sélectionné }
+        '413': { description: Fichier trop volumineux (25 Mo maximum) }
+  /api/bundle:
+    post:
+      tags: [Bundles]
+      summary: Créer un bundle multi-fichiers (mot de passe optionnel)
+      description: >
+        Multipart : nom (expéditeur), message, duree en minutes
+        (0 = sans expiration, réservé aux comptes Pro ; plafond 7 jours
+        sinon), fichiers[] (25 Mo par fichier, 100 Mo au total, 50 fichiers),
+        password ou motDePasse optionnel, haché en PBKDF2 et vérifié à
+        chaque lecture via le même cookie de déverrouillage que les partages.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [fichiers]
+              properties:
+                nom: { type: string }
+                message: { type: string }
+                duree: { type: integer, default: 60 }
+                password: { type: string, maxLength: 128 }
+                fichiers: { type: array, items: { type: string, format: binary } }
+      responses:
+        '200':
+          description: Bundle créé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  succes: { type: boolean, example: true }
+                  bundleId: { type: string }
+                  nombreFichiers: { type: integer }
+                  lienBundle: { type: string, format: uri }
+                  expireDansMinutes: { type: integer }
+                  fichiers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        fichier: { type: string }
+                        tailleOctets: { type: integer }
+                        lienFichier: { type: string, format: uri }
+        '400': { description: Aucun fichier, trop de fichiers, ou mot de passe trop long }
+        '403': { description: Durée réservée aux comptes Pro }
+        '413': { description: Fichier ou bundle trop volumineux }
+        '429': { description: Trop de tentatives }
+  /bundle/{id}/{file}:
     get:
       tags: [Bundles]
-      summary: Proxy same-origin des fichiers d'un bundle (aperçu inline)
+      summary: Servir un fichier d'un bundle (aperçu inline, Range supporté)
       description: >
-        Ré-sert un fichier du service bundle externe avec le type de contenu
-        déduit de l'extension (l'API externe sert tout en text/plain).
-        Seules les URLs https de l'hôte du service bundle sous /bundle/
-        sont acceptées (protection SSRF).
+        Le type de contenu est déduit de l'extension. Sans paramètre,
+        réponse inline pour les aperçus de la page bundle ;
+        ?download=1 force le téléchargement. Les bundles protégés exigent
+        le cookie de déverrouillage (/api/unlock/{id}).
       parameters:
-        - name: u
-          in: query
-          required: true
-          schema: { type: string, format: uri }
-          description: URL du fichier bundle à servir.
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: file, in: path, required: true, schema: { type: string } }
+        - { name: download, in: query, schema: { type: string, enum: ["1"] } }
+        - { name: Range, in: header, schema: { type: string }, description: "Exemple : bytes=0-1023" }
       responses:
         '200':
           description: Contenu du fichier
           content:
             application/octet-stream: { schema: { type: string, format: binary } }
-        '400': { description: URL manquante ou non autorisée }
-        '502': { description: Échec de récupération côté amont }
+        '206':
+          description: Plage demandée (Range)
+          headers:
+            Content-Range: { schema: { type: string } }
+        '401': { description: Bundle protégé, mot de passe requis }
+        '404': { description: Bundle ou fichier introuvable }
+        '410': { description: Bundle expiré (purgé à l'accès) }
+        '416': { description: Range non satisfiable }
   /bundle/{id}:
     get:
       tags: [Bundles]
-      summary: Page d'un bundle multi-fichiers (service externe)
+      summary: Page d'un bundle multi-fichiers
       description: >
-        Page Astro qui lit les métadonnées depuis le worker bundle externe
-        (GET {API_BASE}/bundle/{id}), puis sert aperçus texte/image (via
-        /api/bundle-file), copie de texte et téléchargement zip assemblé
+        Page Astro lue directement dans D1 (tables bundles et
+        bundle_files du même Worker). Les bundles protégés affichent un
+        formulaire de déverrouillage (POST /api/unlock/{id}) avant la
+        liste des fichiers. Aperçus texte, image, PDF, vidéo et audio via
+        /bundle/{id}/{file}, copie de texte et téléchargement zip assemblé
         côté client.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }

@@ -22,6 +22,32 @@ export interface UserRecord {
   plan?: string;
 }
 
+export interface BundleRecord {
+  id: string;
+  expediteur: string;
+  message: string;
+  password_hash: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface BundleFileRecord {
+  bundle_id: string;
+  filename: string;
+  size: number;
+}
+
+export interface CliTransferRecord {
+  code: string;
+  filename: string;
+  size: number;
+  content_type: string | null;
+  expediteur: string | null;
+  message: string | null;
+  expires_at: string | null;
+  created_at: string;
+}
+
 export interface SessionRecord {
   id: string;
   user_id: string;

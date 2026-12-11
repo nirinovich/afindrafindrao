@@ -1,11 +1,13 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCfEnv, type BundleFileRecord, type BundleRecord } from "../../lib/cf-env";
+import { verifyUnlockCookie } from "../../lib/security";
+import { isShareExpired, purgeBundleAssets } from "../../lib/shares";
 import { formatBytes } from "../../lib/storage";
 
 export const prerender = false;
 
 const { id } = Astro.params;
-const API_BASE = "https://afindrafindrao-api.nikita-andrianaritsalama.workers.dev";
 
 interface BundleFile {
   fichier: string;
@@ -24,14 +26,48 @@ interface BundleData {
 
 let bundle: BundleData | null = null;
 let errorMsg: string | null = null;
+let locked = false;
+
+function formatFrDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
 
 if (id) {
   try {
-    const res = await fetch(`${API_BASE}/bundle/${encodeURIComponent(id)}`);
-    if (!res.ok) {
-      errorMsg = res.status === 404 || res.status === 410 ? "Ce bundle est expiré ou introuvable." : "Impossible de charger le bundle.";
+    const env = await getCfEnv();
+    const row = await env.DB.prepare('SELECT * FROM bundles WHERE id = ? LIMIT 1')
+      .bind(id)
+      .first<BundleRecord>();
+    if (!row) {
+      errorMsg = "Ce bundle est expiré ou introuvable.";
+    } else if (isShareExpired(row)) {
+      await purgeBundleAssets(env, row.id).catch(() => {});
+      errorMsg = "Ce bundle est expiré ou introuvable.";
     } else {
-      bundle = (await res.json()) as BundleData;
+      const { results } = await env.DB.prepare(
+        'SELECT filename, size FROM bundle_files WHERE bundle_id = ? ORDER BY filename'
+      )
+        .bind(row.id)
+        .all<Pick<BundleFileRecord, "filename" | "size">>();
+      const files = results || [];
+      locked =
+        !!row.password_hash &&
+        !(await verifyUnlockCookie(Astro.request.headers.get("cookie"), row.id, env.SESSION_SECRET));
+      bundle = {
+        bundleId: row.id,
+        expediteur: row.expediteur,
+        message: row.message,
+        expireLe: row.expires_at ? formatFrDateTime(row.expires_at) : "",
+        nombreFichiers: files.length,
+        fichiers: files.map((f) => ({
+          fichier: f.filename,
+          tailleOctets: f.size,
+          lienFichier: `/bundle/${row.id}/${encodeURIComponent(f.filename)}`,
+        })),
+      };
     }
   } catch {
     errorMsg = "Erreur de connexion au serveur.";
@@ -63,9 +99,6 @@ function kindOf(name: string): "image" | "text" | "pdf" | "video" | "audio" | "o
   return "other";
 }
 
-function proxyUrl(lien: string): string {
-  return `/api/bundle-file?u=${encodeURIComponent(lien)}`;
-}
 ---
 
 <BaseLayout title={bundle ? `Bundle ${bundle.bundleId} — Afindrafindrao` : "Bundle — Afindrafindrao"}>
@@ -99,6 +132,33 @@ function proxyUrl(lien: string): string {
             {bundle.bundleId}
           </span>
         </div>
+
+        {locked ? (
+          <form id="bundle-unlock-form" data-bundle-id={bundle.bundleId} class="space-y-4">
+            <p class="text-sm text-muted">Ce bundle est protégé par un mot de passe. Saisissez-le pour voir les fichiers.</p>
+            <div>
+              <label for="bundle-password" class="block text-sm font-medium text-ink mb-1.5">Mot de passe</label>
+              <input
+                id="bundle-password"
+                type="password"
+                required
+                autocomplete="current-password"
+                aria-describedby="bundle-error"
+                placeholder="Entrez le mot de passe"
+                class="w-full min-h-11 px-3 py-2 rounded-md border border-hairline bg-paper text-sm text-ink focus:border-ink"
+              />
+            </div>
+            <p id="bundle-error" role="alert" class="text-sm text-seal-hover hidden"></p>
+            <button
+              id="bundle-unlock-submit"
+              type="submit"
+              class="inline-flex min-h-11 items-center justify-center px-5 py-2.5 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              Déverrouiller
+            </button>
+          </form>
+        ) : (
+        <>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
           <p id="bundle-error" role="alert" class="text-sm text-seal-hover hidden"></p>
@@ -192,7 +252,7 @@ function proxyUrl(lien: string): string {
                 class="border border-hairline bg-paper px-4 py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                 data-kind={kind}
                 data-name={f.fichier}
-                data-proxy={proxyUrl(f.lienFichier)}
+                data-proxy={f.lienFichier}
               >
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-medium text-ink [overflow-wrap:anywhere]">{f.fichier}</p>
@@ -223,7 +283,7 @@ function proxyUrl(lien: string): string {
                     </button>
                   )}
                   <a
-                    href={f.lienFichier}
+                    href={`${f.lienFichier}?download=1`}
                     target="_blank"
                     rel="noopener noreferrer"
                     class="inline-flex min-h-11 items-center px-3.5 py-2 bg-seal-hover text-white text-xs font-semibold hover:bg-seal transition-colors"
@@ -241,6 +301,8 @@ function proxyUrl(lien: string): string {
             Envoyer d’autres fichiers
           </a>
         </div>
+        </>
+        )}
       </div>
     )}
   </section>
@@ -270,6 +332,46 @@ function proxyUrl(lien: string): string {
     const previewClose = document.getElementById("preview-close");
     const imgViewer = document.getElementById("bundle-img-viewer");
     const downloadAllBtn = document.getElementById("download-all-btn") as HTMLButtonElement | null;
+
+    const unlockForm = document.getElementById("bundle-unlock-form") as HTMLFormElement | null;
+    const unlockSubmit = document.getElementById("bundle-unlock-submit") as HTMLButtonElement | null;
+    const unlockPassword = document.getElementById("bundle-password") as HTMLInputElement | null;
+    unlockForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (errorEl) errorEl.classList.add("hidden");
+      unlockPassword?.removeAttribute("aria-invalid");
+      if (unlockSubmit) {
+        unlockSubmit.disabled = true;
+        unlockSubmit.setAttribute("aria-busy", "true");
+      }
+      try {
+        const res = await fetch(`/api/unlock/${unlockForm.dataset.bundleId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: unlockPassword?.value || "" }),
+        });
+        if (res.ok) {
+          window.location.reload();
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (errorEl) {
+          errorEl.textContent = data.error || "Mot de passe incorrect.";
+          errorEl.classList.remove("hidden");
+        }
+        unlockPassword?.setAttribute("aria-invalid", "true");
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = "Erreur de connexion. Veuillez réessayer.";
+          errorEl.classList.remove("hidden");
+        }
+      } finally {
+        if (unlockSubmit) {
+          unlockSubmit.disabled = false;
+          unlockSubmit.removeAttribute("aria-busy");
+        }
+      }
+    });
 
     const textCache = new Map<string, string>();
 

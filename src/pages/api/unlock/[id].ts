@@ -1,12 +1,17 @@
 import type { APIRoute } from 'astro';
-import { getCfEnv } from '../../../lib/cf-env';
+import { getCfEnv, type BundleRecord } from '../../../lib/cf-env';
 import {
   createUnlockCookieValue,
   getUnlockCookieName,
   MAX_PASSWORD_LENGTH,
   verifyPassword,
 } from '../../../lib/security';
-import { getShareByIdOrSlug, purgeIfExpired } from '../../../lib/shares';
+import {
+  getShareByIdOrSlug,
+  isShareExpired,
+  purgeBundleAssets,
+  purgeIfExpired,
+} from '../../../lib/shares';
 import { checkRateLimit, clientIp, rateLimitedResponse, RATE_LIMITS } from '../../../lib/rate-limit';
 
 export const prerender = false;
@@ -23,21 +28,41 @@ export const POST: APIRoute = async ({ params, request }) => {
   try {
     const env = await getCfEnv();
     const share = await getShareByIdOrSlug(env.DB, id);
-    if (!share) {
-      return new Response(JSON.stringify({ success: false, error: 'Partage introuvable.' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      });
+
+    let targetId: string;
+    let targetHash: string | null;
+    if (share) {
+      if (await purgeIfExpired(env, share)) {
+        return new Response(JSON.stringify({ success: false, error: 'Ce partage a expiré.' }), {
+          status: 410,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      targetId = share.id;
+      targetHash = share.password_hash;
+    } else {
+      // Repli : bundle multi-fichiers protégé par mot de passe.
+      const bundle = await env.DB.prepare('SELECT * FROM bundles WHERE id = ? LIMIT 1')
+        .bind(id)
+        .first<BundleRecord>();
+      if (!bundle) {
+        return new Response(JSON.stringify({ success: false, error: 'Partage introuvable.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (isShareExpired(bundle)) {
+        await purgeBundleAssets(env, bundle.id).catch(() => {});
+        return new Response(JSON.stringify({ success: false, error: 'Ce bundle a expiré.' }), {
+          status: 410,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      targetId = bundle.id;
+      targetHash = bundle.password_hash;
     }
 
-    if (await purgeIfExpired(env, share)) {
-      return new Response(JSON.stringify({ success: false, error: 'Ce partage a expiré.' }), {
-        status: 410,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (!share.password_hash) {
+    if (!targetHash) {
       return new Response(JSON.stringify({ success: true }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -46,7 +71,7 @@ export const POST: APIRoute = async ({ params, request }) => {
 
     const rate = await checkRateLimit(
       env.DB,
-      `unlock:${clientIp(request)}:${share.id}`,
+      `unlock:${clientIp(request)}:${targetId}`,
       RATE_LIMITS.unlock.limit,
       RATE_LIMITS.unlock.windowMs
     );
@@ -68,7 +93,7 @@ export const POST: APIRoute = async ({ params, request }) => {
 
     const ok =
       password.length <= MAX_PASSWORD_LENGTH &&
-      (await verifyPassword(password, share.password_hash));
+      (await verifyPassword(password, targetHash));
     if (!ok) {
       return new Response(
         JSON.stringify({ success: false, error: 'Mot de passe incorrect.' }),
@@ -76,8 +101,8 @@ export const POST: APIRoute = async ({ params, request }) => {
       );
     }
 
-    const cookieVal = await createUnlockCookieValue(share.id, env.SESSION_SECRET);
-    const cookieName = getUnlockCookieName(share.id);
+    const cookieVal = await createUnlockCookieValue(targetId, env.SESSION_SECRET);
+    const cookieName = getUnlockCookieName(targetId);
 
     return new Response(JSON.stringify({ success: true }), {
       status: 200,

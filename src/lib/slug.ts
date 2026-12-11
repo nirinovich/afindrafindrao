@@ -21,6 +21,16 @@ function randomInt(maxExclusive: number): number {
   return buf[0] % maxExclusive;
 }
 
+/** Code court alphanumérique issu de crypto.getRandomValues (bundles, transferts CLI). */
+export function generateShortCode(length = 8): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let code = '';
+  for (let i = 0; i < length; i++) {
+    code += alphabet[randomInt(alphabet.length)];
+  }
+  return code;
+}
+
 export function generateRandomSlug(): string {
   const adj = ADJECTIVES[randomInt(ADJECTIVES.length)];
   const noun = NOUNS[randomInt(NOUNS.length)];

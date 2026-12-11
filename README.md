@@ -7,7 +7,7 @@
 ![Astro](https://img.shields.io/badge/Astro-SSR%20sur%20edge-FF5D01?logo=astro&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1%20%2B%20R2-F38020?logo=cloudflare&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-70%20passing-brightgreen)
 
 **Partager un fichier avec un lien qui expire, sans serveur à administrer et sans payer d'hébergement.**
 On dépose un fichier (ou un site dans une archive `.zip`), on reçoit un lien, on peut le protéger par
@@ -32,9 +32,8 @@ Code source (dépôt public) : https://github.com/nirinovich/afindrafindrao
 ```mermaid
 flowchart LR
     U[Navigateur] --> W[Astro SSR sur Worker Cloudflare]
-    W --> DB[(D1 SQLite : partages, utilisateurs, sessions, limites)]
-    W --> R2[(R2, stockage objet : fichiers et sites extraits)]
-    W -->|bundles multi-fichiers| EXT[Worker bundle externe]
+    W --> DB[(D1 SQLite : partages, bundles, transferts CLI, sessions)]
+    W --> R2[(R2, stockage objet : fichiers, sites et bundles)]
     W --> KV[(KV : sessions Astro)]
 ```
 
@@ -51,7 +50,7 @@ Le choix de Cloudflare plutôt qu'AWS ou Azure est expliqué dans la fiche de ve
 | Base de données | Cloudflare D1 (SQLite) |
 | Stockage | Cloudflare R2 |
 | Décompression des zip | fflate |
-| Tests | Vitest, 69 tests d'intégration sur un mock D1 et R2 |
+| Tests | Vitest, 70 tests d'intégration sur un mock D1 et R2 |
 
 ## Démarrage rapide
 
@@ -99,7 +98,7 @@ Chaque déploiement est une version immuable, donc `npx wrangler rollback` revie
 ## Tests
 
 ```bash
-npm test            # 69 tests Vitest, intégration HTTP complète sur mock D1/R2
+npm test            # 70 tests Vitest, intégration HTTP complète sur mock D1/R2
 npm run typecheck   # vérification TypeScript
 npm run build       # build Astro
 ```
@@ -125,7 +124,10 @@ Elle se charge directement dans Swagger UI ou Redoc.
 | `POST` | `/api/auth/register` | Créer un compte |
 | `POST` | `/api/auth/login` | Se connecter |
 | `POST` | `/api/auth/logout` | Se déconnecter |
-| `GET` | `/api/bundle-file?u=…` | Servir un fichier de bundle pour l'aperçu |
+| `POST`/`PUT` | `/cli` | Envoyer des données brutes depuis un terminal, répond un lien en texte |
+| `POST` | `/api/bundle` | Créer un bundle multi-fichiers (mot de passe optionnel) |
+| `GET` | `/bundle/{id}/{file}` | Servir un fichier de bundle (`?download=1` force le téléchargement, Range supporté) |
+| `POST` | `/upload` | Ancien endpoint d'envoi simple, conservé pour compatibilité |
 | `GET` | `/bundle/{id}` | Page d'un bundle multi-fichiers |
 
 ## Sécurité, en résumé
@@ -144,8 +146,9 @@ expiration sont réservées aux comptes Pro, et ce contrôle se fait côté serv
 
 Le plan gratuit de Cloudflare donne 100 000 requêtes par jour, 10 millisecondes de CPU par requête, 10 Go sur
 R2 et 5 Go sur D1. C'est confortable pour une démo et pour un petit service, et c'est le plafond à surveiller
-si le trafic grimpe. Les bundles multi-fichiers passent par un worker externe séparé, parce qu'ils existaient
-avant le reste. Un déclencheur horaire (cron Cloudflare, dans `src/worker.ts`) purge les partages expirés, en base comme en stockage. L'accès à un lien expiré répond 410 et purge aussi, en secours.
+si le trafic grimpe. Les bundles et les transferts CLI vivent dans les mêmes base et stockage que le reste
+et sont purgés par le même cron horaire. Un déclencheur horaire (cron Cloudflare, dans `src/worker.ts`) purge
+les partages expirés, en base comme en stockage. L'accès à un lien expiré répond 410 et purge aussi, en secours.
 
 ## Structure du dépôt
 
@@ -155,7 +158,7 @@ src/
   layouts/      BaseLayout
   lib/          security, auth, shares, archive, slug, rate-limit, cf-env, storage
   pages/
-    api/        deploy, unlock, preview, deployments, auth, bundle-file
+    api/        deploy, unlock, preview, deployments, auth, bundle
     bundle/  s/  d/  download/     consultation des partages
     index.astro  dashboard.astro  connexion.astro  inscription.astro
 migrations/     schéma D1, de 0001 (partages) à 0004 (plan utilisateur)
