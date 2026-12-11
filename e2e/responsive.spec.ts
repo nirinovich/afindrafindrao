@@ -121,6 +121,24 @@ test('mobile footer: groups side by side, links are 44px tap targets', async ({ 
   }
 });
 
+test('CLI/Pipe panel explains usage, examples and limits', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => {
+    const h = document.querySelector('header');
+    return h !== null && getComputedStyle(h).position === 'sticky';
+  });
+
+  await page.getByRole('button', { name: 'CLI / Pipe' }).click();
+  const panel = page.locator('#cli-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('1 heure', { exact: false })).toBeVisible();
+  await expect(panel.getByText('transfert-cli.bin', { exact: false })).toBeVisible();
+  await expect(panel).toContainText('@mon-fichier.pdf');
+  await expect(panel.locator('#cli-command')).toContainText('| curl');
+  await expect(page.locator('#copy-cli-btn')).toBeVisible();
+});
+
 // Live PDF smoke: set E2E_PDF_SHARE_URL to a deployed /d/<id> page whose
 // share is a PDF. Verifies the preview iframe carries no sandbox attribute
 // (Chrome blocks its native PDF viewer in sandboxed frames) and that an

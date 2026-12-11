@@ -142,6 +142,7 @@ if (!user) {
 
   <script>
     import { formatBytes } from "../lib/storage";
+    import { copyToClipboard } from "../lib/clipboard";
 
     const serverListEl = document.getElementById("server-deployments-list");
     const errorEl = document.getElementById("dashboard-error");
@@ -275,7 +276,7 @@ if (!user) {
         if (action === "copy") {
           const rawUrl = btn.dataset.url || "";
           const fullUrl = rawUrl.startsWith("http") ? rawUrl : `${window.location.origin}${rawUrl}`;
-          await navigator.clipboard.writeText(fullUrl);
+          if (!(await copyToClipboard(fullUrl))) throw new Error("clipboard");
           btn.textContent = "Copié";
           setTimeout(() => {
             btn.textContent = prev;
