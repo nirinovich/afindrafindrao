@@ -64,7 +64,7 @@ body { font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif; font-siz
 .band-logo { height: 44px; width: 44px; border: 1px solid #DCD7CE; background: #F7F5F0; object-fit: cover; }
 .band-name { font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; font-weight: 800; font-size: 15pt; }
 .band-meta { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 8.5pt; color: #5C5A55; text-align: right; }
-body > h1 { font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; font-weight: 800; font-size: 26pt; line-height: 1.16; overflow-wrap: break-word; margin: 0 0 20px; padding-bottom: 13px; border-bottom: 1px solid #DCD7CE; }
+body > h1 { font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; font-weight: 800; font-size: 26pt; line-height: 1.16; overflow-wrap: break-word; margin: 0 0 20px; padding-bottom: 13px; border-bottom: 1px solid #DCD7CE; break-after: avoid; }
 h2 { font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; font-weight: 700; font-size: 14.5pt; line-height: 1.28; margin: 32px 0 10px; padding-left: 11px; border-left: 3px solid #D9381E; overflow-wrap: break-word; break-after: avoid; }
 h3 { font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; font-weight: 700; font-size: 12pt; margin: 24px 0 8px; break-after: avoid; }
 p { margin: 0 0 15px; overflow-wrap: break-word; }
@@ -76,7 +76,7 @@ th, td { border: 1px solid #DCD7CE; padding: 7px 9px; text-align: left; vertical
 th { background: #EFECE6; font-weight: 700; }
 tr { break-inside: avoid; }
 code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 9.5pt; background: #EFECE6; padding: 1px 4px; }
-pre { background: #F7F5F0; border: 1px solid #DCD7CE; padding: 12px; overflow-x: auto; break-inside: avoid; margin: 14px 0 18px; }
+pre { background: #F7F5F0; border: 1px solid #DCD7CE; padding: 12px; overflow-x: auto; margin: 14px 0 18px; }
 pre code { background: none; padding: 0; font-size: 9pt; }
 blockquote { border-left: 3px solid #DCD7CE; margin: 14px 0; padding: 4px 14px; color: #5C5A55; }
 img { max-width: 100%; height: auto; }
@@ -158,7 +158,7 @@ def build(name: str, html: str, pdf_name: str) -> None:
 veille = (ROOT / "docs" / "veille-technologique.md").read_text(encoding="utf-8")
 VEILLE_CSS = """
 @page { margin: 11mm 12mm 12mm 12mm; }
-body { font-size: 10pt; line-height: 1.38; }
+body { font-size: 10pt; line-height: 1.35; }
 body > h1 { font-size: 19pt; margin-bottom: 10px; padding-bottom: 8px; }
 h2 { font-size: 12pt; margin: 13px 0 6px; }
 p { margin: 0 0 8px; }
@@ -179,7 +179,7 @@ openapi = (ROOT / "docs" / "api" / "openapi.yaml").read_text(encoding="utf-8")
 compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 annexe = (
-    "\n\n---\n\n# Annexe : spécification OpenAPI (docs/api/openapi.yaml)\n\n```yaml\n" + openapi +
+    "\n\n---\n\n# Annexe : spécification OpenAPI\n\n```yaml\n" + openapi +
     "\n```\n\n---\n\n# Annexe : conteneurisation (Dockerfile et docker-compose.yml)\n\n```dockerfile\n" + dockerfile +
     "\n```\n\n```yaml\n" + compose + "\n```\n"
 )
@@ -204,6 +204,9 @@ BOARD_OVERRIDE = """
 body { background: #FFFFFF !important; }
 main { max-width: none !important; margin: 0 !important; padding: 0 !important; }
 main h1 { font-size: 28pt !important; }
+h2 { margin: 24px 0 10px !important; }
+.card { break-inside: auto !important; padding: 18px !important; }
+.stack { gap: 14px !important; }
 """
 brand_html = md_to_html(charte) + '\n<div class="page-break"></div>\n' + board_body
 build("branding", wrap("Charte graphique : Afindrafindrao", brand_html, extra_css=board_style + BOARD_OVERRIDE),

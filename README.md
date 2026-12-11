@@ -39,8 +39,7 @@ flowchart LR
 ```
 
 Un seul Worker fait tourner les pages et l'API. D1 garde les métadonnées, R2 garde les fichiers.
-Le dossier de veille explique pourquoi on a choisi Cloudflare plutôt qu'AWS ou Azure :
-[`docs/veille-technologique.md`](docs/veille-technologique.md).
+Le choix de Cloudflare plutôt qu'AWS ou Azure est expliqué dans la fiche de veille technologique qui accompagne ce dossier.
 
 ## Stack technique
 
@@ -111,7 +110,7 @@ pagination des listings. C'est là que la chasse aux collisions de slug et aux o
 
 ## API
 
-La spécification complète est dans [`docs/api/openapi.yaml`](docs/api/openapi.yaml), au format OpenAPI 3.1.
+La spécification complète suit en annexe de ce dossier, au format OpenAPI 3.1.
 Elle se charge directement dans Swagger UI ou Redoc.
 
 | Méthode | Route | Rôle |
@@ -168,15 +167,21 @@ Dockerfile / docker-compose.yml   démo locale en conteneur
 
 ## Documents du projet
 
-- [Fiche de veille technologique](docs/veille-technologique.md) : état de l'art serverless et comparaison Cloudflare, AWS et Azure
-- [Article tutoriel](docs/article-blog.md) : héberger une application complète pour 0 €, avec les erreurs à éviter
-- [Script de la vidéo de démonstration](docs/demo-video.md) : déroulé minute par minute pour une vidéo de 3 à 5 minutes
-- [Charte graphique](docs/branding/charte-graphique.md), [planche de marque](docs/branding/brand-board.html) et [bannière](docs/branding/banner.svg)
-- Versions PDF de chaque catégorie dans [`docs/pdf/`](docs/pdf/)
+- Fiche de veille technologique : état de l'art serverless et comparaison Cloudflare, AWS et Azure
+- Article tutoriel : héberger une application complète pour 0 €, avec les erreurs à éviter
+- Script de la vidéo de démonstration : déroulé minute par minute pour une vidéo de 3 à 5 minutes
+- Charte graphique, planche de marque et bannière
+- Versions PDF de chaque catégorie, jointes à ce dossier
 
 ## Équipe
 
-Afindrafindrao est le projet de l'équipe Afindrafindrao. Conception, développement, tests, documentation et présentations sont assurés par l'équipe, du premier commit à la démonstration.
+Afindrafindrao est le projet de l'équipe Afindrafindrao, du premier commit à la démonstration :
+
+- Rabeson Inesy Ndrenja Kololina
+- Andrianaritsalama Nikra Nirinovich
+- Rakotoarisoa Aro Carlos
+- Jidio Jididia Neria Elias
+- Hariseheno Manantsoa
 
 ## Licence
 

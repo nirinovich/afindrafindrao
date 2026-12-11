@@ -9,7 +9,7 @@ Ce document comprend la charte, le logo retenu et la bannière du dépôt, repro
 
 Le logo d'Afindrafindrao représente deux maillons entrelacés, un encre et un vermillon : le lien qu'on scelle. C'est lui qui apparaît en en-tête du site, au pied de page et dans l'onglet du navigateur. Il se reconnaît en petit comme en grand.
 
-Quelques règles suffisent. Autour du symbole, garder un espace libre égal à la hauteur d'un maillon. Ne jamais le déformer, le tourner ni changer ses couleurs. Ne le poser que sur fond papier ou blanc : sur fond encre ou vermillon, l'un des deux maillons disparaîtrait. En dessous de 24 px à l'écran (8 mm en impression), le symbole devient illisible, sauf pour le favicon, qui reste le même fichier.
+Quelques règles suffisent. Autour du symbole, garder un espace libre égal à la hauteur d'un maillon. Ne jamais le déformer, le tourner ni changer ses couleurs. Ne le poser que sur fond papier ou blanc : sur fond encre ou vermillon, l'un des deux maillons disparaîtrait. En dessous de 24 px à l'écran (8 mm en impression), le symbole devient illisible, sauf pour le favicon, qui reste le même fichier. Une déclinaison carrée aux coins arrondis couvre les avatars et les emplacements contraints, sans changer le symbole.
 
 ## 2. Les couleurs
 
@@ -43,6 +43,3 @@ Le bouton principal est vermillon foncé au repos, pour que le texte blanc reste
 
 L'interface parle français, en phrases courtes, avec quatre verbes qui reviennent partout : déposer, sceller, lier, expirer. Les seuls chiffres affichés sont ceux du service lui-même : la taille du fichier, sa date d'expiration, son nombre de vues.
 
-## 5. L'équipe
-
-Afindrafindrao est le projet de l'équipe Afindrafindrao. Elle couvre la conception, le développement, les tests, la documentation et les présentations, du premier commit à la démonstration.

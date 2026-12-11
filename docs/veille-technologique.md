@@ -1,7 +1,7 @@
 # Fiche de veille technologique : Afindrafindrao
 
 - **Projet :** Afindrafindrao, un service pour envoyer des fichiers avec un lien qui expire tout seul
-- **Équipe :** Équipe Afindrafindrao
+- **Équipe :** Rabeson Inesy Ndrenja Kololina, Andrianaritsalama Nikra Nirinovich, Rakotoarisoa Aro Carlos, Jidio Jididia Neria Elias, Hariseheno Manantsoa
 - **Date :** 10 décembre 2026
 - **Plateforme retenue :** Cloudflare (Workers pour le programme, D1 pour la base de données, R2 pour les fichiers)
 
