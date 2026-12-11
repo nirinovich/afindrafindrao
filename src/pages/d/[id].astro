@@ -129,9 +129,9 @@ function formatBytes(bytes: number): string {
               )}
               <a
                 href={`/download/${share.id}`}
-                class="px-4 py-2 rounded-md bg-seal text-white text-sm font-semibold hover:opacity-95 transition-opacity"
+                class="inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-md bg-seal-hover text-white text-sm font-semibold hover:bg-seal transition-colors"
               >
-                Télécharger
+                {share.is_zip_site === 1 ? "Télécharger le .zip" : "Télécharger"}
               </a>
             </div>
           )}
