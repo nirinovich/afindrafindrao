@@ -394,8 +394,11 @@ const {
   });
 
   let selectedFiles: File[] = [];
+  let previewUrls: string[] = [];
 
   const updateFileUI = (files: File[]) => {
+    for (const u of previewUrls) URL.revokeObjectURL(u);
+    previewUrls = [];
     selectedFiles = files;
     if (selectedFilesList) selectedFilesList.innerHTML = "";
 
@@ -429,6 +432,18 @@ const {
 
         left.append(nameEl, meta);
 
+        // Vignette pour les images : l'aperçu du fichier avant l'envoi.
+        let thumb: HTMLImageElement | null = null;
+        if (f.type.startsWith("image/")) {
+          thumb = document.createElement("img");
+          thumb.className = "w-11 h-11 object-cover border border-hairline shrink-0";
+          thumb.alt = "";
+          thumb.setAttribute("aria-hidden", "true");
+          const objectUrl = URL.createObjectURL(f);
+          previewUrls.push(objectUrl);
+          thumb.src = objectUrl;
+        }
+
         const rmBtn = document.createElement("button");
         rmBtn.type = "button";
         rmBtn.className = "inline-flex min-h-11 min-w-11 items-center justify-center font-mono text-xs text-muted hover:text-seal-hover px-1 cursor-pointer shrink-0";
@@ -440,6 +455,7 @@ const {
           updateFileUI(selectedFiles.filter((_, i) => i !== idx));
         });
 
+        if (thumb) row.append(thumb);
         row.append(left, rmBtn);
         selectedFilesList?.appendChild(row);
       });
