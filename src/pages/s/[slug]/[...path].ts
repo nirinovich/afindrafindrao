@@ -5,6 +5,7 @@ import {
   getShareByIdOrSlug,
   incrementShareViews,
   inferContentType,
+  injectDownloadBanner,
   isSandboxableType,
   normalizeEntryPath,
   purgeIfExpired,
@@ -64,6 +65,23 @@ export const GET: APIRoute = async ({ params, request, redirect }) => {
     }
 
     await incrementShareViews(env, share.id);
+
+    // Barre Afindrafindrao permanente en haut des pages du site déployé,
+    // avec téléchargement du .zip source. ?raw=1 sert la page telle quelle.
+    let isRaw = false;
+    try {
+      isRaw = new URL(request.url).searchParams.get('raw') === '1';
+    } catch {
+      isRaw = false;
+    }
+    if (contentType.startsWith('text/html') && !isRaw) {
+      const html = new TextDecoder().decode(await obj.arrayBuffer());
+      return new Response(injectDownloadBanner(html, share.slug, `/download/${share.id}`), {
+        status: 200,
+        headers,
+      });
+    }
+
     return new Response(obj.body as BodyInit, { status: 200, headers });
   } catch (err) {
     console.error('Static site serve error:', err);

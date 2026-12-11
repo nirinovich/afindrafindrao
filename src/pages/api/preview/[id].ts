@@ -4,6 +4,7 @@ import { verifyUnlockCookie } from '../../../lib/security';
 import {
   getShareByIdOrSlug,
   incrementShareViews,
+  injectDownloadBanner,
   isSandboxableType,
   parseByteRange,
   purgeIfExpired,
@@ -93,6 +94,16 @@ export const GET: APIRoute = async ({ params, request }) => {
     if (!range) {
       await incrementShareViews(env, share.id);
     }
+
+    // Site zip : barre permanente Afindrafindrao avec téléchargement du .zip source.
+    if (share.is_zip_site && !range) {
+      const html = new TextDecoder().decode(await obj.arrayBuffer());
+      return new Response(injectDownloadBanner(html, share.slug, `/download/${share.id}`), {
+        status: 200,
+        headers,
+      });
+    }
+
     return new Response(obj.body as BodyInit, { status: range ? 206 : 200, headers });
   } catch (err) {
     console.error('Preview error:', err);

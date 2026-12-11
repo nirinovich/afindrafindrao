@@ -157,8 +157,13 @@ describe('Native R2 + D1 Shares & Auth HTTP Seam', () => {
       redirect: (url: string) => Response.redirect(url, 302),
     } as any);
     expect(siteRes.status).toBe(200);
-    expect(await siteRes.text()).toContain('Hello ZIP');
+    const siteBody = await siteRes.text();
+    expect(siteBody).toContain('Hello ZIP');
+    expect(siteBody).toContain('data-afindrafindrao-banner');
+    expect(siteBody).toContain('Télécharger le .zip');
+    expect(siteBody).toContain(`/download/${deployed.id}`);
     expect(siteRes.headers.get('content-security-policy')).toContain("object-src 'none'");
+    expect(siteRes.headers.get('content-security-policy')).toContain('allow-downloads');
   });
 
   it('serves an uppercase INDEX.HTML zip entry at the site root', async () => {

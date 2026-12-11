@@ -15,7 +15,7 @@ import {
   hashPassword,
   verifyPassword,
 } from '../src/lib/security';
-import { purgeExpiredShares } from '../src/lib/shares';
+import { injectDownloadBanner, purgeExpiredShares } from '../src/lib/shares';
 
 let handle: MockCfEnvHandle;
 
@@ -309,6 +309,26 @@ describe('Audit regressions', () => {
     expect(handle.rows.has(alive.body.id)).toBe(true);
     expect(Array.from(handle.bucket.keys()).some((k) => k.startsWith(`shares/${expired.body.id}/`))).toBe(false);
     expect(Array.from(handle.bucket.keys()).some((k) => k.startsWith(`shares/${alive.body.id}/`))).toBe(true);
+  });
+
+  it('injectDownloadBanner inserts after <body>, prepends without one, and escapes the slug', () => {
+    const withBody = injectDownloadBanner(
+      '<html><body class="x"><h1>Site</h1></body></html>',
+      'mon-site',
+      '/download/abc123'
+    );
+    expect(withBody).toContain(
+      '<body class="x"><div data-afindrafindrao-banner'
+    );
+    expect(withBody).toContain('href="/download/abc123"');
+    expect(withBody).toContain('Télécharger le .zip');
+
+    const fragment = injectDownloadBanner('<h1>Sans body</h1>', 'mon-site', '/download/abc');
+    expect(fragment.startsWith('<div data-afindrafindrao-banner')).toBe(true);
+
+    const escaped = injectDownloadBanner('<body>x</body>', '<script>alert(1)</script>', '/download/a');
+    expect(escaped).not.toContain('<script>alert(1)</script>');
+    expect(escaped).toContain('&lt;script&gt;');
   });
 
   it('resolves id matches before slug matches', async () => {

@@ -7,11 +7,13 @@ import { generateShortCode } from './slug';
  * `allow-same-origin`) puts the uploaded document in an opaque origin:
  * its scripts run, but cannot read the app's cookies, DOM, or storage,
  * and cannot call authenticated APIs as the parent origin.
+ * `allow-downloads` lets the visitor click our injected banner button
+ * to save the original .zip (user gesture, our own link only).
  * Serving from a separate cookieless origin would be stronger still;
  * this directive is the in-place mitigation.
  */
 export const SANDBOX_CSP =
-  "default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; sandbox allow-scripts";
+  "default-src 'self' 'unsafe-inline' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; sandbox allow-scripts allow-downloads";
 
 const MIME_MAP: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -58,6 +60,38 @@ export function inferContentType(filename: string): string {
     if (MIME_MAP[ext]) return MIME_MAP[ext];
   }
   return 'application/octet-stream';
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+/**
+ * Injecte la barre Afindrafindrao (sticky, tout en haut) dans le HTML d'un
+ * site déposé, avec un bouton qui télécharge le .zip d'origine.
+ * Insérée juste après <body> si présente, sinon en tête du document.
+ * Styles inline uniquement : compatibles avec SANDBOX_CSP.
+ */
+export function injectDownloadBanner(html: string, slug: string, downloadHref: string): string {
+  const banner =
+    '<div data-afindrafindrao-banner style="position:sticky;top:0;z-index:2147483647;' +
+    'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;' +
+    'background:#141413;color:#F7F5F0;font-family:system-ui,-apple-system,\'Segoe UI\',sans-serif;' +
+    'font-size:13px;line-height:1.3">' +
+    `<span>Site hébergé sur <strong>Afindrafindrao</strong> · ${escapeHtml(slug)}</span>` +
+    `<a href="${escapeHtml(downloadHref)}" style="display:inline-flex;align-items:center;min-height:36px;` +
+    'padding:6px 14px;border-radius:6px;background:#B82B14;color:#FFFFFF;text-decoration:none;' +
+    'font-weight:600;white-space:nowrap">Télécharger le .zip</a></div>';
+  const bodyMatch = /<body[^>]*>/i.exec(html);
+  if (bodyMatch) {
+    const at = bodyMatch.index + bodyMatch[0].length;
+    return html.slice(0, at) + banner + html.slice(at);
+  }
+  return banner + html;
 }
 
 export function isSandboxableType(contentType: string): boolean {
